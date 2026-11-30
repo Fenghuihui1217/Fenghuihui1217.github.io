@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Discovering synaptic plasticity rules — Xinhui Feng</title>
+<meta name="description" content="Using Monte Carlo search to find the synaptic plasticity rules consistent with data, and the experiments that would best tell them apart.">
+<script>try {const t = localStorage.getItem('xf-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t} catch {}</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="project.css">
+</head>
+<body>
+<header>
+  <a class="back" href="index.html#projects">← Projects</a>
+  <a class="brand" href="index.html">Xinhui.F</a>
+</header>
+
+<main>
+  <p class="tag">Computational neuroscience · In progress</p>
+  <h1>Discovering synaptic plasticity rules with Monte Carlo search</h1>
+  <p class="lede">Which rules for changing synaptic strength are consistent with observed data, and which experiment would best tell them apart?</p>
+
+  <div class="meta">
+    <div><span>STATUS</span>In progress</div>
+    <div><span>CONTEXT</span>Monte Carlo Search course project, M2 IASD</div>
+    <div><span>METHODS</span>NMCS · NRPA · GNRPA</div>
+  </div>
+
+  <h2>Question</h2>
+  <p>Plasticity rules describe how a synapse changes as a function of pre- and postsynaptic activity. Many candidate rules can fit the same measurements, so finding one rule that fits is not the end of the story. The more useful questions are what the whole family of consistent rules looks like, and which new experiment would narrow it down.</p>
+
+  <h2>Approach</h2>
+  <ol>
+    <li><strong>Rules as expressions.</strong> Candidate rules are written as symbolic expressions over pre- and postsynaptic quantities, so the search space is a grammar of expressions.</li>
+    <li><strong>Search for consistent rules.</strong> Monte Carlo search algorithms (NMCS, NRPA and GNRPA) generate expressions and score them by how well they reproduce the data, keeping a set of good candidates rather than a single winner.</li>
+    <li><strong>Design discriminating experiments.</strong> Search a second time, now over stimulation protocols, for the protocol on which the remaining candidate rules disagree most.</li>
+  </ol>
+
+  <p class="note">This page will be updated with data, results and code as the project progresses.</p>
+</main>
+
+<footer>
+  <a href="scgpt.html">← scGPT on a motor cortex atlas</a>
+  <a href="echoguide.html">Next: EchoGuide →</a>
+</footer>
+</body>
+</html>

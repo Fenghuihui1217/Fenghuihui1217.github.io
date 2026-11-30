@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EchoGuide: hearing obstacles through spatial sound — Xinhui Feng</title>
+<meta name="description" content="A sensory-substitution project that turns camera input into spatial sound for people with visual impairments.">
+<script>try {const t = localStorage.getItem('xf-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t} catch {}</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="project.css">
+</head>
+<body>
+<header>
+  <a class="back" href="index.html#projects">← Projects</a>
+  <a class="brand" href="index.html">Xinhui.F</a>
+</header>
+
+<main>
+  <p class="tag">Sensory substitution · Spatial audio</p>
+  <h1>EchoGuide: hearing obstacles through spatial sound</h1>
+  <p class="lede">Can people find their way around obstacles by listening to them? EchoGuide turns what a camera sees into spatial sound.</p>
+
+  <div class="meta">
+    <div><span>STATUS</span>Rebuilding from scratch</div>
+    <div><span>ORIGIN</span>Team project, RWTH Aachen</div>
+  </div>
+
+  <h2>Idea</h2>
+  <p>Sensory substitution asks whether information usually carried by one sense can be delivered through another. EchoGuide applies this to navigation: a camera detects obstacles in front of the user, and each obstacle is rendered as a sound whose properties encode where it is.</p>
+
+  <h2>Encoding</h2>
+  <ul>
+    <li>Direction: each object is placed in binaural audio, so it is heard on the left or the right and follows the object as it moves.</li>
+    <li>Height: higher objects sound higher in pitch, so a branch at head height sounds different from a low obstacle on the ground.</li>
+    <li>Distance: each object beeps, and the beeps get faster as the object gets closer.</li>
+  </ul>
+
+  <h2>Background</h2>
+  <p>EchoGuide started as a team project during my master’s at RWTH Aachen. I wrote most of the code, and we designed the interaction and the sound encoding together. The project was presented at a startup summit in Switzerland.</p>
+  <p class="note">The original version was not evaluated with users, and the rebuild does not include a user study either.</p>
+
+  <h2>Rebuild</h2>
+  <p>The original code and records are no longer available, so I am rebuilding the system from scratch, keeping the encoding above and grounding each design choice in the sensory-substitution literature. This page will be updated with code and a demo as the rebuild progresses.</p>
+</main>
+
+<footer>
+  <a href="plasticity.html">← Plasticity rule discovery</a>
+  <a href="index.html#projects">All projects →</a>
+</footer>
+</body>
+</html>
