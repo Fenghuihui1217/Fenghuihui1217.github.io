@@ -333,10 +333,14 @@ function nearName(x, y) {
 
 /* ---------- 划开名字后露出来的 AI × Neuro 层 ----------
    名字下面铺一层小图：AI 用蓝色（网络、attention、梯度下降、公式），
-   Neuro 用珊瑚红（神经元、spike raster、EEG、突触、LIF 方程），两类交替排列 */
+   Neuro 用珊瑚红（突触、EEG、频谱、神经元、STDP 等），两类交替排列，尽量不重复 */
 const revealCanvas = document.createElement('canvas');
 const maskCanvas = document.createElement('canvas');
 const trail = [];
+
+// AI 一侧：和项目相关的方法 + 领域里常见的方法；Neuro 一侧：突触、EEG、神经元等
+const AI_KINDS = ['mcts', 'cv', 'forest', 'attn', 'embed', 'speccurve', 'logreg', 'conv', 'grad', 'diffusion', 'depth', 'transformer'];
+const NEURO_KINDS = ['synapse', 'eeg', 'spectrum', 'montage', 'raster', 'neuron', 'stdp', 'lif', 'connectome', 'ap', 'cells', 'binaural'];
 
 function buildReveal() {
   for (const c of [revealCanvas, maskCanvas]) {c.width = canvas.width; c.height = canvas.height}
@@ -347,13 +351,14 @@ function buildReveal() {
   const NEURO = dark ? '#ff8a80' : '#d0524f';
   const h = textBox.bottom - textBox.top;
   const cell = Math.max(70, Math.min(130, h * .75));
-  const kinds = ['net', 'neuron', 'attn', 'raster', 'grad', 'eeg', 'formulaAI', 'synapse', 'transformer', 'lif'];
-  let k = 0;
-  for (let y = textBox.top - cell * .1; y < textBox.bottom + cell * .1; y += cell * .9) {
-    for (let x = textBox.left; x < textBox.right; x += cell) {
-      const kind = kinds[k++ % kinds.length];
-      const ai = ['net', 'attn', 'grad', 'formulaAI', 'transformer'].includes(kind);
-      motif(r, kind, x + cell / 2 + (Math.random() - .5) * cell * .15, y + cell / 2, cell * .8, ai ? AI : NEURO);
+  // AI 和 Neuro 交替排；第二行从 Neuro 开始，上下也错开；两张表各自轮转，尽量不重复
+  let ai = 0, ne = 0, row = 0;
+  for (let y = textBox.top - cell * .1; y < textBox.bottom + cell * .1; y += cell * .9, row++) {
+    let col = 0;
+    for (let x = textBox.left; x < textBox.right; x += cell, col++) {
+      const isAI = (col + row) % 2 === 0;
+      const kind = isAI ? AI_KINDS[ai++ % AI_KINDS.length] : NEURO_KINDS[ne++ % NEURO_KINDS.length];
+      motif(r, kind, x + cell / 2 + (Math.random() - .5) * cell * .12, y + cell / 2, cell * .8, isAI ? AI : NEURO);
     }
   }
 }
@@ -367,15 +372,42 @@ function label(r, text, x, y, color) {
 function motif(r, kind, cx, cy, s, color) {
   r.save();
   r.strokeStyle = color; r.fillStyle = color; r.lineWidth = 1.1; r.lineCap = 'round'; r.lineJoin = 'round';
-  const h = s / 2;
-  if (kind === 'net') {
-    const layers = [3, 4, 4, 2];
-    const pts = layers.map((n, i) => Array.from({length:n}, (_, j) => [cx - h * .8 + i * s * .8 / 3, cy - h * .55 + (j + .5) * s * .65 / n]));
-    r.globalAlpha = .45; r.beginPath();
-    for (let i = 0; i < pts.length - 1; i++) for (const a of pts[i]) for (const b of pts[i + 1]) {r.moveTo(...a); r.lineTo(...b)}
-    r.stroke(); r.globalAlpha = 1;
-    for (const layer of pts) for (const [x, y] of layer) {r.beginPath(); r.arc(x, y, 2.6, 0, 7); r.fill()}
-    label(r, 'MLP', cx, cy + h * .62, color);
+  const h = s / 2, L = cy + h * .8;
+  const dot = (x, y, rad = 2.4) => {r.beginPath(); r.arc(x, y, rad, 0, 7); r.fill()};
+  const line = (pts) => {r.beginPath(); pts.forEach(([x, y], i) => i ? r.lineTo(x, y) : r.moveTo(x, y)); r.stroke()};
+  const curve = (f, x0, x1, n = 80) => {r.beginPath(); for (let i = 0; i <= n; i++) {const x = x0 + (x1 - x0) * i / n; const y = f(i / n); i ? r.lineTo(x, y) : r.moveTo(x, y)} r.stroke()};
+
+  /* ---------- AI ---------- */
+  if (kind === 'mcts') {
+    // 搜索树，一条 rollout 路径高亮
+    const nodes = [[0, -.55], [-.45, -.2], [0, -.2], [.45, -.2], [-.6, .15], [-.3, .15], [.15, .15], [.35, .15], [.6, .15], [.1, .45]];
+    const edges = [[0, 1], [0, 2], [0, 3], [1, 4], [1, 5], [2, 6], [3, 7], [3, 8], [6, 9]];
+    const path = new Set(['0-2', '2-6', '6-9']);
+    edges.forEach(([a, b]) => {
+      r.globalAlpha = path.has(`${a}-${b}`) ? 1 : .35; r.lineWidth = path.has(`${a}-${b}`) ? 1.6 : 1;
+      line([[cx + nodes[a][0] * h, cy + nodes[a][1] * h], [cx + nodes[b][0] * h, cy + nodes[b][1] * h]]);
+    });
+    r.globalAlpha = 1;
+    nodes.forEach(([x, y], i) => dot(cx + x * h, cy + y * h, [0, 2, 6, 9].includes(i) ? 3 : 2));
+    label(r, 'MCTS · NRPA', cx, L, color);
+  } else if (kind === 'cv') {
+    // 相机画面里的检测框
+    r.globalAlpha = .35; r.strokeRect(cx - h * .85, cy - h * .6, h * 1.7, h * 1.05);
+    r.globalAlpha = 1; r.lineWidth = 1.5;
+    r.strokeRect(cx - h * .55, cy - h * .2, h * .45, h * .55);
+    r.strokeRect(cx + h * .15, cy - h * .5, h * .5, h * .3);
+    label(r, 'detection', cx, L, color);
+  } else if (kind === 'forest') {
+    // 三棵小决策树
+    [-.55, 0, .55].forEach(ox => {
+      const x = cx + ox * h, y = cy - h * .45;
+      r.globalAlpha = .55;
+      line([[x, y], [x - h * .18, y + h * .3]]); line([[x, y], [x + h * .18, y + h * .3]]);
+      line([[x - h * .18, y + h * .3], [x - h * .28, y + h * .6]]); line([[x - h * .18, y + h * .3], [x - h * .08, y + h * .6]]);
+      r.globalAlpha = 1;
+      [[x, y], [x - h * .18, y + h * .3], [x + h * .18, y + h * .3], [x - h * .28, y + h * .6], [x - h * .08, y + h * .6]].forEach(([a, b]) => dot(a, b, 2.2));
+    });
+    label(r, 'random forest', cx, L, color);
   } else if (kind === 'attn') {
     const n = 6, c = s * .6 / n;
     for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
@@ -383,78 +415,186 @@ function motif(r, kind, cx, cy, s, color) {
       r.fillRect(cx - n * c / 2 + j * c, cy - h * .6 + i * c, c - 1, c - 1);
     }
     r.globalAlpha = 1;
-    label(r, 'softmax(QKᵀ/√d)', cx, cy + h * .62, color);
+    label(r, 'self-attention', cx, L, color);
+  } else if (kind === 'embed') {
+    // 细胞嵌入空间里的几个聚类
+    [[-.45, -.3], [.35, -.35], [-.1, .15], [.5, .2]].forEach(([ox, oy], k) => {
+      r.globalAlpha = .4 + k * .15;
+      for (let i = 0; i < 14; i++) dot(cx + (ox + (Math.random() - .5) * .3) * h, cy + (oy + (Math.random() - .5) * .3) * h, 1.6);
+    });
+    r.globalAlpha = 1;
+    label(r, 'embeddings', cx, L, color);
+  } else if (kind === 'speccurve') {
+    // 多重分析：一排估计值和置信区间
+    for (let i = 0; i < 14; i++) {
+      const x = cx - h * .8 + i * h * .123, v = -.15 - i * .025 + Math.sin(i) * .03;
+      r.globalAlpha = .4; line([[x, cy + (v - .12) * h], [x, cy + (v + .12) * h]]);
+      r.globalAlpha = 1; dot(x, cy + v * h, 1.8);
+    }
+    r.globalAlpha = .4; r.setLineDash([2, 3]); line([[cx - h * .85, cy + h * .25], [cx + h * .85, cy + h * .25]]); r.setLineDash([]);
+    r.globalAlpha = 1;
+    label(r, 'multiverse', cx, L, color);
+  } else if (kind === 'logreg') {
+    // 逻辑回归：两类点和 sigmoid
+    for (let i = 0; i < 10; i++) {dot(cx - h * .8 + Math.random() * h * .7, cy + h * .25 + (Math.random() - .5) * h * .1, 1.8); dot(cx + h * .1 + Math.random() * h * .7, cy - h * .45 + (Math.random() - .5) * h * .1, 1.8)}
+    r.lineWidth = 1.5; curve(u => cy + h * .25 - h * .7 / (1 + Math.exp(-(u - .5) * 12)), cx - h * .85, cx + h * .85);
+    label(r, 'σ(wᵀx + b)', cx, L, color);
+  } else if (kind === 'conv') {
+    // 卷积核在网格上滑动
+    const g = 6, c = s * .1;
+    r.globalAlpha = .3;
+    for (let i = 0; i <= g; i++) {line([[cx - g * c / 2 - h * .3, cy - h * .55 + i * c], [cx + g * c / 2 - h * .3, cy - h * .55 + i * c]]); line([[cx - g * c / 2 - h * .3 + i * c, cy - h * .55], [cx - g * c / 2 - h * .3 + i * c, cy - h * .55 + g * c]])}
+    r.globalAlpha = 1; r.lineWidth = 1.6;
+    r.strokeRect(cx - g * c / 2 - h * .3 + c, cy - h * .55 + c, 3 * c, 3 * c);
+    line([[cx - h * .3 + c * .5, cy - h * .55 + c * 2.5], [cx + h * .55, cy - h * .1]]);
+    r.fillRect(cx + h * .5, cy - h * .15, c, c);
+    label(r, 'conv 3×3', cx, L, color);
   } else if (kind === 'grad') {
     for (let i = 1; i <= 4; i++) {r.globalAlpha = .25 + i * .1; r.beginPath(); r.ellipse(cx + 6, cy - 4, i * s * .1, i * s * .065, -.4, 0, 7); r.stroke()}
-    r.globalAlpha = 1; r.beginPath();
+    r.globalAlpha = 1;
     const path = [[-.42, -.38], [-.22, -.3], [-.12, -.14], [0, -.08], [.05, -.04]];
-    path.forEach(([px, py], i) => {const x = cx + px * s, y = cy + py * s; i ? r.lineTo(x, y) : r.moveTo(x, y)});
-    r.stroke();
-    path.forEach(([px, py]) => {r.beginPath(); r.arc(cx + px * s, cy + py * s, 1.8, 0, 7); r.fill()});
-    label(r, 'θ ← θ − η∇L', cx, cy + h * .62, color);
-  } else if (kind === 'formulaAI') {
-    r.font = 'italic 500 13px "JetBrains Mono", monospace'; r.textAlign = 'center';
-    r.fillText('y = σ(Wx + b)', cx, cy - 8);
-    r.globalAlpha = .7; r.font = '500 10px "JetBrains Mono", monospace';
-    r.fillText('ReLU · GELU · tanh', cx, cy + 12);
-  } else if (kind === 'transformer') {
-    const bw = s * .5, bh = s * .13;
-    ['Attention', 'Add & Norm', 'FFN'].forEach((t, i) => {
-      const y = cy - h * .55 + i * bh * 1.6;
-      r.globalAlpha = .9; r.strokeRect(cx - bw / 2, y, bw, bh);
-      r.font = '500 8.5px "JetBrains Mono", monospace'; r.textAlign = 'center'; r.fillText(t, cx, y + bh * .72);
+    line(path.map(([px, py]) => [cx + px * s, cy + py * s]));
+    path.forEach(([px, py]) => dot(cx + px * s, cy + py * s, 1.8));
+    label(r, 'θ ← θ − η∇L', cx, L, color);
+  } else if (kind === 'diffusion') {
+    // 从噪声逐步变成形状
+    [0, 1, 2].forEach(k => {
+      const x0 = cx - h * .8 + k * h * .58, w = h * .48;
+      r.globalAlpha = .3; r.strokeRect(x0, cy - h * .5, w, w);
+      r.globalAlpha = 1;
+      for (let i = 0; i < 26; i++) {
+        const a = i / 26 * Math.PI * 2, rr = w * .3;
+        const nx = (Math.random() - .5) * w * .8, ny = (Math.random() - .5) * w * .8;
+        const m = k / 2;
+        dot(x0 + w / 2 + (Math.cos(a) * rr) * m + nx * (1 - m), cy - h * .5 + w / 2 + (Math.sin(a) * rr) * m + ny * (1 - m), 1.2);
+      }
     });
-    label(r, 'Transformer', cx, cy + h * .62, color);
+    label(r, 'diffusion', cx, L, color);
+  } else if (kind === 'depth') {
+    // 单目深度图：越近越深
+    const n = 8, c = s * .7 / n;
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+      r.globalAlpha = .08 + .7 * (i / n) * (1 - Math.abs(j - n / 2) / n);
+      r.fillRect(cx - n * c / 2 + j * c, cy - h * .6 + i * c * .8, c - .5, c * .8 - .5);
+    }
+    r.globalAlpha = 1;
+    label(r, 'depth map', cx, L, color);
+  } else if (kind === 'transformer') {
+    const bw = s * .66, bh = s * .13;
+    ['Attention', 'Add & Norm', 'FFN'].forEach((t, i) => {
+      const y = cy - h * .8 + i * bh * 1.55;
+      r.strokeRect(cx - bw / 2, y, bw, bh);
+      r.font = '500 7.5px "JetBrains Mono", monospace'; r.textAlign = 'center'; r.fillText(t, cx, y + bh * .72);
+    });
+    label(r, 'Transformer', cx, L, color);
+
+  /* ---------- Neuro ---------- */
+  } else if (kind === 'synapse') {
+    // 突触前末梢、囊泡、间隙、突触后
+    r.beginPath(); r.moveTo(cx - 4, cy - h * .7); r.lineTo(cx - 4, cy - h * .5);
+    r.bezierCurveTo(cx - h * .5, cy - h * .45, cx - h * .5, cy - h * .05, cx - h * .3, cy); r.lineTo(cx + h * .3, cy);
+    r.bezierCurveTo(cx + h * .5, cy - h * .05, cx + h * .5, cy - h * .45, cx + 4, cy - h * .5); r.lineTo(cx + 4, cy - h * .7); r.stroke();
+    [[-.15, -.25], [0, -.32], [.15, -.22], [-.05, -.12], [.1, -.1]].forEach(([x, y]) => {r.beginPath(); r.arc(cx + x * h, cy + y * h, 3, 0, 7); r.stroke()});
+    for (let i = 0; i < 6; i++) dot(cx + (i - 2.5) * h * .1, cy + h * .1, 1.2);
+    r.beginPath(); r.moveTo(cx - h * .45, cy + h * .38); r.quadraticCurveTo(cx, cy + h * .14, cx + h * .45, cy + h * .38); r.stroke();
+    label(r, 'synapse', cx, L, color);
+  } else if (kind === 'eeg') {
+    for (let k = 0; k < 3; k++) {
+      r.globalAlpha = 1 - k * .25;
+      curve(u => cy - h * .45 + k * h * .3 + Math.sin(u * 40 + k) * h * .08 * (.5 + .5 * Math.sin(u * 6 + k)) + Math.sin(u * 97) * h * .02, cx - h * .85, cx + h * .85, 120);
+    }
+    r.globalAlpha = 1;
+    label(r, 'EEG', cx, L, color);
+  } else if (kind === 'spectrum') {
+    // 频谱：1/f 背景加 μ 峰
+    r.setLineDash([2, 3]); r.globalAlpha = .5;
+    curve(u => cy + h * .3 - h * .6 * Math.pow(u * 10 + 1, -.7), cx - h * .8, cx + h * .8);
+    r.setLineDash([]); r.globalAlpha = 1; r.lineWidth = 1.5;
+    curve(u => cy + h * .3 - h * .6 * Math.pow(u * 10 + 1, -.7) - h * .35 * Math.exp(-Math.pow((u - .3) / .05, 2)), cx - h * .8, cx + h * .8);
+    label(r, 'μ rhythm · 1/f', cx, L, color);
+  } else if (kind === 'montage') {
+    // 俯视头部和 10–20 电极
+    r.beginPath(); r.arc(cx, cy - h * .1, h * .55, 0, 7); r.stroke();
+    line([[cx - 5, cy - h * .65], [cx, cy - h * .74], [cx + 5, cy - h * .65]]);
+    [[-.35, -.1], [0, -.1], [.35, -.1], [-.2, -.38], [.2, -.38], [-.2, .18], [.2, .18], [0, .35]].forEach(([x, y], i) => {
+      if (i < 3) dot(cx + x * h, cy - h * .1 + y * h, 3.2); else {r.beginPath(); r.arc(cx + x * h, cy - h * .1 + y * h, 2.6, 0, 7); r.stroke()}
+    });
+    label(r, 'C3 · Cz · C4', cx, L, color);
+  } else if (kind === 'raster') {
+    for (let i = 0; i < 7; i++) {
+      const y = cy - h * .65 + i * s * .08;
+      for (let x = cx - h * .8; x < cx + h * .8; x += 3) if (Math.random() < .07) line([[x, y], [x, y + s * .05]]);
+    }
+    label(r, 'spike raster', cx, L, color);
   } else if (kind === 'neuron') {
-    r.beginPath(); r.arc(cx - h * .1, cy - h * .05, s * .07, 0, 7); r.fill();
+    dot(cx - h * .1, cy - h * .05, s * .07);
     const branch = (x, y, ang, len, depth) => {
       if (depth === 0) return;
       const x2 = x + Math.cos(ang) * len, y2 = y + Math.sin(ang) * len;
-      r.lineWidth = .4 + depth * .35; r.beginPath(); r.moveTo(x, y); r.lineTo(x2, y2); r.stroke();
+      r.lineWidth = .4 + depth * .35; line([[x, y], [x2, y2]]);
       branch(x2, y2, ang - .45 + (Math.random() - .5) * .3, len * .68, depth - 1);
       branch(x2, y2, ang + .45 + (Math.random() - .5) * .3, len * .68, depth - 1);
     };
     for (let i = 0; i < 4; i++) branch(cx - h * .1, cy - h * .05, Math.PI * (.75 + i * .22), s * .16, 3);
     r.lineWidth = 1.3; r.beginPath(); r.moveTo(cx - h * .1 + s * .07, cy - h * .05);
     r.bezierCurveTo(cx + h * .2, cy - h * .3, cx + h * .35, cy + h * .2, cx + h * .75, cy - h * .05); r.stroke();
-    for (const t of [-.08, 0, .08]) {r.beginPath(); r.arc(cx + h * .78, cy - h * .05 + t * s, 1.8, 0, 7); r.fill()}
-    label(r, 'neuron', cx, cy + h * .62, color);
-  } else if (kind === 'raster') {
-    for (let i = 0; i < 7; i++) {
-      const y = cy - h * .55 + i * s * .085;
-      for (let x = cx - h * .8; x < cx + h * .8; x += 3) if (Math.random() < .07) {r.beginPath(); r.moveTo(x, y); r.lineTo(x, y + s * .05); r.stroke()}
-    }
-    label(r, 'spike raster', cx, cy + h * .62, color);
-  } else if (kind === 'eeg') {
-    for (let k = 0; k < 2; k++) {
-      r.globalAlpha = k ? .5 : 1; r.beginPath();
-      for (let i = 0; i <= 100; i++) {
-        const x = cx - h * .85 + i / 100 * s * .85;
-        const env = Math.exp(-Math.pow((i - 50) / 26, 2));
-        const y = cy - h * .3 + k * s * .2 + (Math.sin(i * .62 + k) * env * s * .11 + Math.sin(i * 1.9) * s * .015);
-        i ? r.lineTo(x, y) : r.moveTo(x, y);
-      }
-      r.stroke();
-    }
-    r.globalAlpha = 1;
-    label(r, 'EEG · μ rhythm', cx, cy + h * .62, color);
-  } else if (kind === 'synapse') {
-    r.beginPath(); r.arc(cx - h * .2, cy - h * .25, s * .14, Math.PI * .1, Math.PI * 1.9); r.stroke();
-    r.beginPath(); r.moveTo(cx - h * .85, cy - h * .25); r.lineTo(cx - h * .2 - s * .14, cy - h * .25); r.stroke();
-    for (let i = 0; i < 6; i++) {r.beginPath(); r.arc(cx - h * .2 + (Math.random() - .3) * s * .12, cy - h * .25 + (Math.random() - .5) * s * .14, 1.6, 0, 7); r.stroke()}
-    r.beginPath(); r.moveTo(cx + h * .1, cy - h * .55); r.quadraticCurveTo(cx - h * .02, cy - h * .25, cx + h * .1, cy + h * .05); r.stroke();
-    label(r, 'Δw ∝ pre · post', cx, cy + h * .62, color);
+    label(r, 'neuron', cx, L, color);
+  } else if (kind === 'stdp') {
+    // STDP 窗口：Δt > 0 增强，Δt < 0 减弱
+    r.globalAlpha = .4; line([[cx - h * .85, cy - h * .1], [cx + h * .85, cy - h * .1]]); line([[cx, cy - h * .6], [cx, cy + h * .35]]);
+    r.globalAlpha = 1; r.lineWidth = 1.5;
+    curve(u => cy - h * .1 - h * .45 * Math.exp(-u * 5), cx + 2, cx + h * .85);
+    curve(u => cy - h * .1 + h * .35 * Math.exp(-(1 - u) * 5), cx - h * .85, cx - 2);
+    label(r, 'STDP', cx, L, color);
   } else if (kind === 'lif') {
-    r.font = 'italic 500 12px "JetBrains Mono", monospace'; r.textAlign = 'center';
-    r.fillText('τ dV/dt = −V + RI', cx, cy - 10);
-    r.beginPath();
-    let v = 0;
+    r.font = 'italic 500 9px "JetBrains Mono", monospace'; r.textAlign = 'center';
+    r.fillText('τ dV/dt = −V + RI', cx, cy - h * .5);
+    let v = 0; r.beginPath();
     for (let i = 0; i <= 60; i++) {
-      v += .055; const x = cx - h * .7 + i / 60 * s * .7;
-      if (v > 1) {r.lineTo(x, cy + 2); v = 0}
-      const y = cy + 22 - v * 18; i ? r.lineTo(x, y) : r.moveTo(x, y);
+      v += .06; const x = cx - h * .8 + i / 60 * s * .8;
+      if (v > 1) {r.lineTo(x, cy - h * .2); v = 0}
+      const y = cy + h * .3 - v * h * .45; i ? r.lineTo(x, y) : r.moveTo(x, y);
     }
     r.stroke();
+    label(r, 'LIF neuron', cx, L, color);
+  } else if (kind === 'connectome') {
+    // 脑网络：节点和连接
+    const pts = Array.from({length:11}, (_, i) => {const a = i / 11 * Math.PI * 2; return [cx + Math.cos(a) * h * (.5 + .2 * Math.sin(i * 3)), cy - h * .1 + Math.sin(a) * h * (.4 + .1 * Math.cos(i * 2))]});
+    r.globalAlpha = .35;
+    pts.forEach((p, i) => pts.forEach((q, j) => {if (j > i && (i * 7 + j * 3) % 5 === 0) line([p, q])}));
+    r.globalAlpha = 1; pts.forEach(([x, y], i) => dot(x, y, i % 3 === 0 ? 3 : 2));
+    label(r, 'brain network', cx, L, color);
+  } else if (kind === 'ap') {
+    // 动作电位波形
+    r.lineWidth = 1.5;
+    curve(u => {
+      const t = u * 10;
+      if (t < 3) return cy + h * .2;
+      if (t < 3.8) return cy + h * .2 - (t - 3) / .8 * h * .15;
+      if (t < 4.4) return cy + h * .05 - (t - 3.8) / .6 * h * .7;
+      if (t < 5.4) return cy - h * .65 + (t - 4.4) * h * .95;
+      if (t < 7) return cy + h * .3 - (t - 5.4) / 1.6 * h * .1;
+      return cy + h * .2;
+    }, cx - h * .85, cx + h * .85, 140);
+    label(r, 'action potential', cx, L, color);
+  } else if (kind === 'cells') {
+    // 几种脑细胞：神经元、星形胶质细胞、小胶质细胞
+    dot(cx - h * .55, cy - h * .15, 5);
+    [-.6, -.2, .3].forEach(a => line([[cx - h * .55, cy - h * .15], [cx - h * .55 + Math.cos(a * Math.PI) * h * .25, cy - h * .15 + Math.sin(a * Math.PI) * h * .25]]));
+    dot(cx, cy - h * .15, 3.5);
+    for (let i = 0; i < 8; i++) {const a = i / 8 * Math.PI * 2; line([[cx, cy - h * .15], [cx + Math.cos(a) * h * .22, cy - h * .15 + Math.sin(a) * h * .22]])}
+    r.beginPath(); r.ellipse(cx + h * .55, cy - h * .15, 6, 4, .4, 0, 7); r.fill();
+    [.2, 1.6, 3, 4.4].forEach(a => line([[cx + h * .55, cy - h * .15], [cx + h * .55 + Math.cos(a) * h * .16, cy - h * .15 + Math.sin(a) * h * .16], [cx + h * .55 + Math.cos(a + .4) * h * .24, cy - h * .15 + Math.sin(a + .4) * h * .24]]));
+    label(r, 'cell types', cx, L, color);
+  } else if (kind === 'binaural') {
+    // 双耳听觉：声源偏右，两耳到达时间不同
+    r.beginPath(); r.arc(cx - h * .25, cy - h * .1, h * .3, 0, 7); r.stroke();
+    r.beginPath(); r.ellipse(cx - h * .57, cy - h * .1, 3, 6, 0, 0, 7); r.fill();
+    r.beginPath(); r.ellipse(cx + h * .07, cy - h * .1, 3, 6, 0, 0, 7); r.fill();
+    dot(cx + h * .7, cy - h * .35, 3.5);
+    [.25, .45, .65].forEach((rad, i) => {r.globalAlpha = .7 - i * .2; r.beginPath(); r.arc(cx + h * .7, cy - h * .35, rad * h, Math.PI * .6, Math.PI * 1.1); r.stroke()});
+    r.globalAlpha = 1;
+    label(r, 'binaural ITD', cx, L, color);
   }
   r.restore();
 }
