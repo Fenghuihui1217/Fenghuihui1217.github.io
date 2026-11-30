@@ -88,31 +88,33 @@ nav a.on::after {content:"";position:absolute;left:0;right:0;bottom:-1px;height:
 
 /* content */
 .content {max-width:1180px;margin:auto;padding:clamp(64px,8vw,110px) clamp(20px,5vw,64px) 0}
-.eyebrow {font-family:var(--mono);font-size:.72rem;color:var(--accent);letter-spacing:.06em;margin:0 0 10px}
 h2 {font-size:clamp(2rem,5vw,3.4rem);font-weight:800;line-height:1.05;letter-spacing:-.04em;margin:0 0 28px}
 .cards {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
-article {border:1px solid var(--line);border-radius:4px;overflow:hidden;background:var(--card);transition:border-color .25s,transform .25s}
-article:hover {border-color:var(--ink);transform:translateY(-2px)}
-article canvas {width:100%;aspect-ratio:2;display:block;background:var(--plot)}
+.card {display:flex;flex-direction:column;text-decoration:none;color:inherit;border:1px solid var(--line);border-radius:4px;overflow:hidden;background:var(--card);transition:border-color .25s,transform .25s}
+.card:hover {border-color:var(--ink);transform:translateY(-2px)}
+.card-copy {flex:1;display:flex;flex-direction:column}
+.more {margin-top:auto;padding-top:6px;font-family:var(--mono);font-size:.75rem;color:var(--accent)}
+.card:hover .more {text-decoration:underline}
+.card canvas {width:100%;aspect-ratio:2;display:block;background:var(--plot)}
 .card-copy {padding:20px}
 .tag {font-family:var(--mono);font-size:.72rem;color:var(--accent);margin:0}
 h3 {line-height:1.25;margin:10px 0;font-size:1.15rem;font-weight:600}
 p {margin:0 0 12px}
 .card-copy p:not(.tag), .content > p {color:var(--muted)}
-details {margin-top:14px}
-summary {cursor:pointer;color:var(--accent);font-size:.9rem}
-details p {margin-top:8px}
-.about {display:grid;grid-template-columns:minmax(200px,300px) 1fr;gap:clamp(24px,4vw,56px);align-items:start}
+.about {display:grid;grid-template-columns:minmax(160px,220px) 1fr;gap:clamp(24px,4vw,56px);align-items:start}
 .about-text p {color:var(--muted);font-size:1.05rem;max-width:62ch}
-.portrait {position:relative;margin:0;padding:10px;border:1px solid var(--line)}
-.portrait img {display:block;width:100%;height:auto;aspect-ratio:4/5;object-fit:cover;filter:grayscale(.9) contrast(1.05);transition:filter .6s}
-.portrait:hover img {filter:none}
-.portrait figcaption {font-family:var(--mono);font-size:.68rem;color:var(--faint);margin-top:10px;letter-spacing:.03em}
+.portrait {position:relative;margin:0;padding:8px;border:1px solid var(--line)}
+.portrait img {display:block;width:100%;height:auto;aspect-ratio:4/5;object-fit:cover}
 .pc {position:absolute;width:12px;height:12px;border:1.5px solid var(--accent);pointer-events:none}
 .p1 {top:-1px;left:-1px;border-right:0;border-bottom:0} .p2 {top:-1px;right:-1px;border-left:0;border-bottom:0}
 .p3 {bottom:-1px;left:-1px;border-right:0;border-top:0} .p4 {bottom:-1px;right:-1px;border-left:0;border-top:0}
+.contact {list-style:none;padding:0;margin:0;display:grid;gap:10px}
+.contact li {display:flex;gap:24px;align-items:baseline;font-size:1.05rem}
+.contact span {font-family:var(--mono);font-size:.75rem;color:var(--faint);width:64px}
+.contact a {text-decoration:none;border-bottom:1px solid var(--line);transition:border-color .2s,color .2s}
+.contact a:hover {color:var(--accent);border-color:var(--accent)}
 footer {margin-top:clamp(64px,8vw,110px);padding:28px clamp(20px,5vw,64px);border-top:1px solid var(--line);color:var(--muted);font-family:var(--mono);font-size:.75rem}
-@media(max-width:780px) {.about {grid-template-columns:1fr} .portrait {max-width:300px} .cards {grid-template-columns:1fr} article canvas {max-height:220px} nav {display:none} header {grid-template-columns:1fr auto}}
+@media(max-width:780px) {.about {grid-template-columns:1fr} .portrait {max-width:220px} .cards {grid-template-columns:1fr} .card canvas {max-height:220px} nav {display:none} header {grid-template-columns:1fr auto}}
 @media(prefers-reduced-motion:reduce) {*,*::before,*::after {animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 </style>
 </head>
@@ -139,50 +141,48 @@ footer {margin-top:clamp(64px,8vw,110px);padding:28px clamp(20px,5vw,64px);borde
   <span class="label hint" id="hint" aria-hidden="true">♪ click once, then sweep across the name</span>
   <a class="chip" id="chip" href="#projects"><i></i><span data-scramble>[RESEARCH.LOG]</span></a>
 
-  <div class="intro"><p><span id="typed">Exploring the intersection of machine learning and neuroscience. Notes, projects, and experiments on brains and models.</span><span class="caret" aria-hidden="true"></span></p></div>
+  <div class="intro"><p><span id="typed">M2 student in IASD at Dauphine-PSL, using AI and computational models to study the brain.</span><span class="caret" aria-hidden="true"></span></p></div>
   <a class="scroll" href="#projects" aria-label="Scroll to projects"><div>&gt; initiate_scroll()<b></b></div><span aria-hidden="true">↓</span></a>
 </section>
 </div>
 
 <section class="content" id="projects">
-  <p class="eyebrow">// 01 PROJECTS</p>
   <h2>Projects</h2>
   <div class="cards">
-    <article>
+    <a class="card" href="projects/bci.html">
       <canvas class="figure" data-figure="eeg" role="img" aria-label="Illustration of three EEG traces" width="720" height="360"></canvas>
-      <div class="card-copy"><p class="tag">EEG · BCI</p><h3>Predicting BCI performance</h3><p>Can EEG features predict how well someone will perform in a sensorimotor rhythm BCI?</p><details><summary>Project outline</summary><p>Extract candidate features from EEG, then compare their predictive value on held out participants.</p></details></div>
-    </article>
-    <article>
+      <div class="card-copy"><p class="tag">EEG · BCI</p><h3>Predicting BCI performance from resting EEG</h3><p>Can a few minutes of resting EEG, recorded before someone uses a BCI, predict how well they will control it? A replication on 87 participants.</p><span class="more">Read more →</span></div>
+    </a>
+    <a class="card" href="projects/scgpt.html">
       <canvas class="figure" data-figure="cells" role="img" aria-label="Illustrative embedding of three cell clusters" width="720" height="360"></canvas>
-      <div class="card-copy"><p class="tag">Single cell · ML</p><h3>Brain cell annotation with scGPT</h3><p>A reproduction project exploring how scGPT representations can support brain cell type annotation.</p><details><summary>Project outline</summary><p>Compare predictions from scGPT representations with a baseline based on gene expression.</p></details></div>
-    </article>
-    <article>
+      <div class="card-copy"><p class="tag">Single cell · Foundation models</p><h3>scGPT vs. gene expression on a motor cortex atlas</h3><p>Reproducing a 2026 benchmark of scGPT embeddings for brain cell type annotation, and tracing where the remaining errors come from.</p><span class="more">Read more →</span></div>
+    </a>
+    <a class="card" href="projects/plasticity.html">
       <canvas class="figure" data-figure="plasticity" role="img" aria-label="Conceptual plot of two plasticity curves against spike timing" width="720" height="360"></canvas>
-      <div class="card-copy"><p class="tag">Computational neuroscience</p><h3>Plasticity rule discovery</h3><p>Exploring how models can infer rules for how synapses change in response to activity.</p><details><summary>Project outline</summary><p>Fit candidate rules and compare how well they account for changes in synaptic strength.</p></details></div>
-    </article>
+      <div class="card-copy"><p class="tag">Computational neuroscience · In progress</p><h3>Discovering synaptic plasticity rules</h3><p>Using Monte Carlo search to find the plasticity rules consistent with data, and the experiments that would best tell them apart.</p><span class="more">Read more →</span></div>
+    </a>
   </div>
 </section>
 
 <section class="content" id="about">
-  <p class="eyebrow">// 02 ABOUT</p>
   <h2>About</h2>
   <div class="about">
     <figure class="portrait">
       <img src="photo.jpg" alt="Portrait of Xinhui Feng in the Alps" width="800" height="1000" loading="lazy">
       <span class="pc p1"></span><span class="pc p2"></span><span class="pc p3"></span><span class="pc p4"></span>
-      <figcaption>fig.00 — off-duty, in the Alps</figcaption>
     </figure>
     <div class="about-text">
-      <p>I’m Xinhui Feng, an M2 student in Artificial Intelligence, Systems and Data (IASD) at Paris Dauphine, with a background in Media Informatics at RWTH Aachen. I’m interested in applying machine learning to questions in neuroscience.</p>
+      <p>I’m Xinhui Feng, an M2 student in Artificial Intelligence, Systems and Data (IASD) at Dauphine-PSL. I previously studied Media Informatics at RWTH Aachen University. My interests now lie at the intersection of AI and neuroscience, and I’m looking for a research internship and future PhD opportunities.</p>
     </div>
   </div>
 </section>
 
 <section class="content" id="contact">
-  <p class="eyebrow">// 03 CONTACT</p>
-  <h2>CV &amp; Contact</h2>
-  <p><a href="https://github.com/Fenghuihui1217">GitHub</a></p>
-  <!-- Add verified CV PDF, email and project repository links here. -->
+  <h2>Contact</h2>
+  <ul class="contact">
+    <li><span>Email</span><a href="mailto:xinhui.feng@dauphine.eu">xinhui.feng@dauphine.eu</a></li>
+    <li><span>GitHub</span><a href="https://github.com/Fenghuihui1217">github.com/Fenghuihui1217</a></li>
+  </ul>
 </section>
 </main>
 <footer>© Xinhui Feng</footer>

@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Predicting BCI performance from resting EEG — Xinhui Feng</title>
+<meta name="description" content="Replicating the sensorimotor-rhythm predictor of BCI performance on 87 participants, with a focus on data quality and analytic robustness.">
+<script>try {const t = localStorage.getItem('xf-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t} catch {}</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="project.css">
+</head>
+<body>
+<header>
+  <a class="back" href="../index.html#projects">← Projects</a>
+  <a class="brand" href="../index.html">Xinhui.F</a>
+</header>
+
+<main>
+  <p class="tag">EEG · BCI</p>
+  <h1>Predicting BCI performance from resting EEG</h1>
+  <p class="lede">Can a few minutes of resting EEG, recorded before someone ever uses a brain–computer interface, tell us how well they will control it?</p>
+
+  <div class="meta">
+    <div><span>STATUS</span>Stage 1 complete · Stage 2 in progress</div>
+    <div><span>DATA</span>Dreyer et al. (2023), 87 participants</div>
+    <div><span>CODE</span><a href="https://github.com/Fenghuihui1217/bci-predictor">github.com/Fenghuihui1217/bci-predictor</a></div>
+  </div>
+
+  <h2>Question</h2>
+  <p>Motor-imagery BCIs work well for some people and barely at all for others. Blankertz et al. (2010) proposed a simple neurophysiological predictor: the strength of the μ rhythm over sensorimotor cortex at rest. This project re-examines that predictor on an independent, larger and more recent dataset, with a strong focus on data quality and on how much the result depends on analytic choices.</p>
+
+  <h2>Data</h2>
+  <p>The open database of Dreyer et al. (2023): 87 participants performing left- vs. right-hand motor imagery, with eyes-open resting EEG recorded before the BCI runs. Performance is each participant’s online, trial-wise classification accuracy.</p>
+
+  <h2>Method</h2>
+  <p>The SMR predictor as implemented here:</p>
+  <ol>
+    <li>Small Laplacian at C3, Cz and C4.</li>
+    <li>Welch spectrum (2–35 Hz) of eyes-open resting EEG.</li>
+    <li>Fit the 1/f (aperiodic) background.</li>
+    <li>Take the height of the largest peak in the μ band above that background (dB), averaged across the three sites.</li>
+  </ol>
+  <p>The predictor is then correlated with online BCI accuracy across participants.</p>
+
+  <h2>Results</h2>
+  <div class="table-wrap">
+  <table class="result-table">
+    <thead><tr><th>ANALYSIS</th><th>N</th><th>PEARSON r [95% CI]</th></tr></thead>
+    <tbody>
+      <tr><td>No cleaning</td><td>87</td><td>0.35 [0.12, 0.54]</td></tr>
+      <tr><td>First cleaning rules</td><td>76</td><td>0.54 [0.37, 0.69]</td></tr>
+      <tr class="hl"><td>Revised cleaning (final)</td><td>87</td><td>0.53 [0.36, 0.68]</td></tr>
+      <tr><td>Blankertz et al. (2010), reference</td><td>80</td><td>0.53</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <ul>
+    <li><strong>The SMR predictor replicates.</strong> Resting μ-peak strength explains about 28% of the between-subject variance in online BCI accuracy.</li>
+    <li><strong>Cleaning matters, exclusions don’t.</strong> On the same 76 participants, r rises from 0.40 (raw) to 0.53 (cleaned). A handful of short transient artefacts were enough to dominate the averaged spectrum and create spurious peaks.</li>
+    <li><strong>Robust to analytic choices.</strong> Across a 72-specification multiverse (amplitude threshold, recording length, μ band, aperiodic fit, peak definition), r ranged from 0.48 to 0.54 (median 0.51), all p &lt; 0.05. The only influential choice was recording length.</li>
+    <li><strong>β peaks add no independent information.</strong> Adding the β peak raises explained variance only from 28.3% to 28.7%.</li>
+  </ul>
+
+  <figure>
+    <img src="https://raw.githubusercontent.com/Fenghuihui1217/bci-predictor/main/figures/fig3_smr_v3.png" alt="Scatter plot of resting mu-peak strength against online BCI accuracy" loading="lazy" onerror="this.closest('figure').remove()">
+    <figcaption>Resting μ-peak strength vs. online BCI accuracy after the revised cleaning (N = 87).</figcaption>
+  </figure>
+  <figure>
+    <img src="https://raw.githubusercontent.com/Fenghuihui1217/bci-predictor/main/figures/fig4_specification_curve.png" alt="Specification curve across 72 analysis choices" loading="lazy" onerror="this.closest('figure').remove()">
+    <figcaption>Specification curve: the correlation across 72 combinations of analysis choices.</figcaption>
+  </figure>
+
+  <h2>What went wrong, and how it was fixed</h2>
+  <h3>Spurious peaks from transient artefacts</h3>
+  <p>Without cleaning, some spectra showed a regular lobe pattern with notches at 16 and 32 Hz, the signature of brief (~60 ms) pulse artefacts rather than brain activity. Removing as few as 2% of epochs restored a normal spectrum.</p>
+  <h3>Over-exclusion by the first cleaning rules</h3>
+  <p>The first rules excluded 11 participants because almost every epoch exceeded 150 µV. Quality checks showed this was mostly 50 Hz line noise and single noisy electrodes, neither of which affects the analysed Laplacian 2–35 Hz signal. The rules were revised on data-quality grounds, and all 87 participants were retained.</p>
+  <p class="note">Rules were fixed before each run, the revision was driven by quality-control evidence rather than by the outcome, and all versions are reported.</p>
+
+  <h2>Limitations</h2>
+  <ul>
+    <li>Single-session data: this predicts first-day performance, not learning over sessions.</li>
+    <li>Performance is online accuracy, which also depends on the feedback design.</li>
+    <li>The aperiodic fit is a simplified version of the original method (specparam gives near-identical results).</li>
+    <li>Only spectral features of resting EEG are considered so far.</li>
+  </ul>
+
+  <h2>Next steps</h2>
+  <ul>
+    <li><strong>Connectivity vs. SNR.</strong> Test whether sensorimotor connectivity (Vidaurre et al., 2020) adds predictive power beyond μ-rhythm signal-to-noise, a point that has recently been disputed.</li>
+    <li><strong>Unexplained high performers.</strong> Some participants with weak μ peaks still reach 80–98% accuracy.</li>
+    <li><strong>Independent validation</strong> on the longitudinal dataset of Stieger et al. (2021).</li>
+  </ul>
+
+  <h2>References</h2>
+  <ul class="refs">
+    <li>Blankertz, B. et al. (2010). Neurophysiological predictor of SMR-based BCI performance. <em>NeuroImage</em>, 51(4).</li>
+    <li>Dreyer, P., Roc, A., Pillette, L., Rimbert, S. &amp; Lotte, F. (2023). A large EEG database with users’ profile information for motor imagery brain-computer interface research. <em>Scientific Data</em>, 10, 580.</li>
+    <li>Vidaurre, C. et al. (2020). Sensorimotor functional connectivity: a neurophysiological factor related to BCI performance. <em>Frontiers in Neuroscience</em>, 14.</li>
+    <li>Stieger, J. R., Engel, S. A. &amp; He, B. (2021). Continuous sensorimotor rhythm based brain computer interface learning in a large population. <em>Scientific Data</em>, 8, 98.</li>
+  </ul>
+</main>
+
+<footer>
+  <a href="../index.html#projects">← All projects</a>
+  <a href="scgpt.html">Next: scGPT on a motor cortex atlas →</a>
+</footer>
+</body>
+</html>

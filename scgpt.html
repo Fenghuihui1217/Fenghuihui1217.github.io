@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>scGPT vs. gene expression on a motor cortex atlas — Xinhui Feng</title>
+<meta name="description" content="Reproducing the brain-atlas part of a 2026 scGPT cell-type-annotation benchmark, and tracing where the remaining errors come from.">
+<script>try {const t = localStorage.getItem('xf-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t} catch {}</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="project.css">
+</head>
+<body>
+<header>
+  <a class="back" href="../index.html#projects">← Projects</a>
+  <a class="brand" href="../index.html">Xinhui.F</a>
+</header>
+
+<main>
+  <p class="tag">Single cell · Foundation models</p>
+  <h1>scGPT embeddings vs. gene expression on a human motor cortex atlas</h1>
+  <p class="lede">Are frozen scGPT cell embeddings better features for brain cell type annotation than the expression of the same genes? A reproduction of Khosravi et al. (2026), plus a look at where the remaining errors come from.</p>
+
+  <div class="meta">
+    <div><span>STATUS</span>Reproduction complete</div>
+    <div><span>DATA</span>CELLxGENE motor cortex, 75,583 nuclei</div>
+    <div><span>CODE</span><a href="https://github.com/Fenghuihui1217/scgpt-brain-reproduction">github.com/Fenghuihui1217/scgpt-brain-reproduction</a></div>
+    <div><span>PAPER</span><a href="https://doi.org/10.1038/s41598-026-77853-3">Scientific Reports (2026)</a></div>
+  </div>
+
+  <h2>Question</h2>
+  <p>Single-cell foundation models such as scGPT promise general-purpose cell representations. Khosravi et al. (2026) benchmarked whether frozen scGPT embeddings beat the log-normalised expression of the same genes for cell type annotation, using donor-held-out cross-validation. I reran their protocol on the brain atlas from the paper.</p>
+
+  <h2>Data</h2>
+  <p>Human primary motor cortex atlas from CELLxGENE: 75,583 nuclei from 12 donors (6 with ALS, 6 controls) and 10 cell types. Folds are grouped by donor, so every test donor is unseen during training.</p>
+
+  <h2>Results</h2>
+  <p>A first pass with plain logistic regression (C = 1) made scGPT look clearly worse. Going back to the paper’s methods, I tuned the classifier separately for each input, as they did. Because scGPT embeddings are unit-norm, C = 1 over-regularised them heavily. After tuning, scGPT matched the paper’s score and the gap to expression was no longer significant. With random forests, scGPT was better than expression, which is the one significant brain result in the paper.</p>
+  <div class="table-wrap">
+  <table class="result-table">
+    <thead><tr><th>CLASSIFIER</th><th>EXPRESSION</th><th>scGPT</th><th>Δ [95% CI]</th><th>PAPER Δ [95% CI]</th></tr></thead>
+    <tbody>
+      <tr><td>Logistic regression, C = 1</td><td>0.923</td><td>0.859</td><td>+0.064 [+0.025, +0.107]</td><td>–</td></tr>
+      <tr class="hl"><td>Logistic regression, tuned</td><td>0.926</td><td>0.939</td><td>−0.013 [−0.029, +0.006]</td><td>−0.029 [−0.072, +0.004]</td></tr>
+      <tr class="hl"><td>Random forest, tuned</td><td>0.860</td><td>0.911</td><td>−0.050 [−0.071, −0.021]</td><td>−0.039 [−0.066, −0.014]</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p style="font-size:.88rem;color:var(--muted)">Pooled Macro F1 over five folds. Δ = expression − scGPT, with a 95% interval from resampling donors (5,000 bootstrap draws).</p>
+
+  <figure>
+    <img src="https://raw.githubusercontent.com/Fenghuihui1217/scgpt-brain-reproduction/main/figures/fig2_sensitivity.png" alt="Macro F1 by classifier and input" loading="lazy" onerror="this.closest('figure').remove()">
+    <figcaption>Macro F1 by classifier: the comparison flips once each input gets its own tuned regularisation.</figcaption>
+  </figure>
+
+  <p>Nearly all of these differences come from four small classes: pericytes, perivascular cells, endothelial cells and CNS macrophages (104 to 247 nuclei each). The large classes sit at 0.98–0.99 F1 in every setting. Tuning raised scGPT’s F1 on perivascular cells from 0.60 to 0.90 and on pericytes from 0.61 to 0.92, while overall accuracy barely moved.</p>
+  <figure>
+    <img src="https://raw.githubusercontent.com/Fenghuihui1217/scgpt-brain-reproduction/main/figures/fig3_per_class.png" alt="Per-class F1 scores" loading="lazy" onerror="this.closest('figure').remove()">
+    <figcaption>Per-class F1: the differences are concentrated in the small vascular and immune classes.</figcaption>
+  </figure>
+
+  <h2>Where the remaining errors come from</h2>
+  <p>About 30% of CNS macrophages are called microglia by both models, as the paper also reports; the two populations are closely related. There was no sign that ALS donors are harder to annotate than controls, though with six donors per group that is a weak statement.</p>
+  <p>Most vascular nuclei predicted as oligodendrocytes come from a single donor, ALS_7. Ambient RNA was the first suspect, but the misclassified nuclei carry no more MBP or PLP1 than the correctly classified ones. What stands out is sequencing depth: ALS_7’s vascular nuclei have about half the UMIs of any other donor, and the misclassified ones are shallower still.</p>
+  <figure>
+    <img src="https://raw.githubusercontent.com/Fenghuihui1217/scgpt-brain-reproduction/main/figures/fig4_depth.png" alt="Sequencing depth of vascular nuclei by donor" loading="lazy" onerror="this.closest('figure').remove()">
+    <figcaption>Sequencing depth of vascular nuclei by donor.</figcaption>
+  </figure>
+  <p>Because depth and donor are confounded, I downsampled deep, correctly classified vascular nuclei from the other donors (binomial thinning), re-embedded them with scGPT and re-classified them. Above 1,500 UMIs almost nothing changes; below that, both models drift towards oligodendrocyte, the largest class (about 3% at 1,000 UMIs, about 20% at 400). Low depth alone produces this kind of error, but at ALS_7’s depth it explains only part of that donor’s error rate. scGPT was not more robust to low depth than expression.</p>
+  <figure>
+    <img src="https://raw.githubusercontent.com/Fenghuihui1217/scgpt-brain-reproduction/main/figures/fig5_downsampling.png" alt="Misclassification rate as a function of downsampled depth" loading="lazy" onerror="this.closest('figure').remove()">
+    <figcaption>Downsampling experiment: misclassification as a function of UMI depth.</figcaption>
+  </figure>
+
+  <h2>Differences from the paper</h2>
+  <ul>
+    <li>scGPT embeddings were computed with batch size 16 and without the fast transformer.</li>
+    <li>Random forests were trained with cuML on a GPU, an approximation of the paper’s setup.</li>
+    <li>XGBoost and the calibration analysis (ECE, temperature scaling) are not reproduced.</li>
+  </ul>
+
+  <h2>Limitations and next steps</h2>
+  <p>This is one atlas from one brain region with 12 donors, so the intervals are wide, and scGPT was not fine-tuned. Two directions I would look at next: training on this atlas and testing on an independent brain atlas, where pretrained embeddings should matter most; and letting the classifier abstain on low-depth nuclei instead of defaulting to the majority class.</p>
+
+  <h2>Reference</h2>
+  <ul class="refs">
+    <li>Khosravi A., Khosravi A., Łangowski K., Sieczczyński M., Pastuszak K., Supernat A., Żaczek A. J. (2026). An accuracy and calibration benchmark of scGPT pipelines and matched classical models for cell type annotation. <em>Scientific Reports</em>.</li>
+  </ul>
+</main>
+
+<footer>
+  <a href="bci.html">← Predicting BCI performance</a>
+  <a href="plasticity.html">Next: Plasticity rule discovery →</a>
+</footer>
+</body>
+</html>
