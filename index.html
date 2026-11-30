@@ -45,7 +45,6 @@ nav a.on::after {content:"";position:absolute;left:0;right:0;bottom:-1px;height:
 .tools {justify-self:end;display:flex;gap:8px}
 .tools button {font-family:var(--mono);font-size:.68rem;letter-spacing:.04em;border:1px solid var(--line);background:var(--card);padding:3px 8px;border-radius:2px}
 .tools button:hover {border-color:var(--ink)}
-#sound[aria-pressed="true"] {color:var(--accent);border-color:var(--accent)}
 
 /* hero */
 .hero-wrap {padding:clamp(10px,1.6vw,18px)}
@@ -65,7 +64,7 @@ nav a.on::after {content:"";position:absolute;left:0;right:0;bottom:-1px;height:
 .c1 {top:24px;left:24px;border-right:0;border-bottom:0} .c2 {top:24px;right:24px;border-left:0;border-bottom:0}
 .c3 {bottom:24px;left:24px;border-right:0;border-top:0} .c4 {bottom:24px;right:24px;border-left:0;border-top:0}
 
-#particles {position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:pan-y}
+#particles {position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
 .label {position:absolute;font-family:var(--mono);font-size:.66rem;letter-spacing:.06em;color:var(--faint);white-space:nowrap;pointer-events:none;z-index:2}
 .label i {display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--dot);margin-right:6px;vertical-align:1px;animation:pulse 2s ease-in-out infinite}
 @keyframes pulse {50% {opacity:.3}}
@@ -83,6 +82,9 @@ nav a.on::after {content:"";position:absolute;left:0;right:0;bottom:-1px;height:
 .scroll b {display:inline-block;width:6px;height:11px;background:var(--accent);margin-left:4px;vertical-align:-1px;animation:blink 1s steps(1) infinite}
 .scroll span {animation:bob 2s ease-in-out infinite}
 @keyframes bob {50% {transform:translateY(4px)}}
+
+.hint {color:var(--accent);opacity:.75;transition:opacity .6s}
+.hint.off {opacity:0}
 
 /* content */
 .content {max-width:1180px;margin:auto;padding:clamp(64px,8vw,110px) clamp(20px,5vw,64px) 0}
@@ -111,7 +113,7 @@ footer {margin-top:clamp(64px,8vw,110px);padding:28px clamp(20px,5vw,64px);borde
   <nav aria-label="Main navigation">
     <a href="#home" class="on">Home</a><a href="#projects">Projects</a><a href="#about">About</a><a href="#contact">Contact</a>
   </nav>
-  <div class="tools"><button id="sound" type="button" aria-label="Particle sound" aria-pressed="false">SOUND OFF</button><button id="theme" type="button" aria-label="Toggle theme">LIGHT</button></div>
+  <div class="tools"><button id="sound" type="button" aria-label="Toggle sound" aria-pressed="true">SOUND ON</button><button id="theme" type="button" aria-label="Toggle theme">LIGHT</button></div>
 </header>
 
 <main>
@@ -125,6 +127,7 @@ footer {margin-top:clamp(64px,8vw,110px);padding:28px clamp(20px,5vw,64px);borde
 
   <span class="label" id="lb1" aria-hidden="true"><i></i><span data-scramble>SYS.READY</span></span>
   <span class="label" id="lb2" aria-hidden="true"><span data-scramble>NEURO_CODING_</span></span>
+  <span class="label hint" id="hint" aria-hidden="true">♪ click once, then sweep across the name</span>
   <a class="chip" id="chip" href="#projects"><i></i><span data-scramble>[RESEARCH.LOG]</span></a>
 
   <div class="intro"><p><span id="typed">Exploring the intersection of machine learning and neuroscience. Notes, projects, and experiments on brains and models.</span><span class="caret" aria-hidden="true"></span></p></div>
@@ -181,279 +184,382 @@ themeBtn.addEventListener('click', () => {
 });
 syncThemeLabel();
 
-/* Sample the title in CSS pixels so density is consistent across displays. */
+/* ---------- particle name ----------
+   和参考站同一套手感：圆点大小随机，每个点有自己的 density，
+   鼠标范围内每一帧都被推远一点，离开后每帧回到剩余距离的 1/10，没有弹簧，不会来回弹 */
 const NAME = 'XINHUI.FENG';
 const hero = document.querySelector('.hero');
 const canvas = document.querySelector('#particles');
 const ctx = canvas.getContext('2d');
-const mask = document.createElement('canvas');
-const maskCtx = mask.getContext('2d', {willReadFrequently:true});
-const mouse = {x:-1000, y:-1000, radius:62};
-const notes = [];
-let particles = [], W = 0, H = 0, raf = 0;
-let titleMask, titleTop = 0, reveal = 0;
-let lastNoteTime = -Infinity, travel = 0, wasOnName = false, noteIndex = 0;
-
-const soundBtn = document.querySelector('#sound');
-const AudioEngine = window.AudioContext || window.webkitAudioContext;
-let audioContext, muteGain, soundEnabled = false;
-if (!AudioEngine) soundBtn.hidden = true;
-soundBtn.addEventListener('click', async () => {
-  soundEnabled = !soundEnabled;
-  soundBtn.setAttribute('aria-pressed', String(soundEnabled));
-  soundBtn.textContent = soundEnabled ? 'SOUND ON' : 'SOUND OFF';
-  if (soundEnabled) {
-    if (!audioContext) {
-      audioContext = new AudioEngine();
-      muteGain = audioContext.createGain();
-      muteGain.connect(audioContext.destination);
-    }
-    muteGain.gain.setValueAtTime(1, audioContext.currentTime);
-    try {await audioContext.resume()}
-    catch {
-      soundEnabled = false;
-      soundBtn.setAttribute('aria-pressed', 'false');
-      soundBtn.textContent = 'SOUND OFF';
-    }
-  } else {
-    muteGain.gain.setValueAtTime(0, audioContext.currentTime);
-  }
-});
+const mouse = {x:-1e3, y:-1e3, radius:62, inside:false};
+let particles = [], groups = [], W = 0, H = 0, dpr = 1, raf = 0;
+let textBox = {left:0, right:0, top:0, bottom:0};
+let inkMask = null, maskW = 0, maskH = 0;
 
 class Dot {
-  constructor(x, y, dark) {
-    this.baseX = x;
-    this.baseY = y;
-    this.x = x;
-    this.y = y;
-    this.size = .7 + Math.random() * .65;
-    this.density = 12 + Math.random() * 15;
-    this.color = Math.random() > .85 ? '#5271ae' : (dark ? 'rgba(255,255,255,.82)' : 'rgba(0,0,0,.82)');
+  constructor(x, y, color) {
+    this.baseX = x; this.baseY = y;
+    this.x = x + (Math.random() - .5) * 24;
+    this.y = y + (Math.random() - .5) * 24;
+    this.size = Math.random() * .8 + .45;
+    this.density = Math.random() * 26 + 1;
+    this.color = color;
   }
   update() {
-    const dx = this.baseX - mouse.x, dy = this.baseY - mouse.y;
-    const distance = Math.hypot(dx, dy);
-    const strength = Math.max(0, 1 - distance / mouse.radius) * this.density;
-    const offset = strength ? (strength + 10) / Math.max(1, distance) : 0;
-    this.x += (this.baseX + dx * offset - this.x) * .26;
-    this.y += (this.baseY + dy * offset - this.y) * .26;
+    const dx = mouse.x - this.x, dy = mouse.y - this.y;
+    const d2 = dx * dx + dy * dy, r = mouse.radius;
+    if (d2 < r * r) {
+      const d = Math.sqrt(d2) || .01, f = (r - d) / r;
+      this.x -= dx / d * f * this.density;
+      this.y -= dy / d * f * this.density;
+    } else {
+      this.x -= (this.x - this.baseX) / 10;
+      this.y -= (this.y - this.baseY) / 10;
+    }
   }
 }
 
 function buildParticles() {
-  W = canvas.clientWidth;
-  H = canvas.clientHeight;
+  const rect = hero.getBoundingClientRect();
+  W = rect.width; H = rect.height;
   if (!W || !H) return;
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  canvas.width = Math.round(W * dpr);
-  canvas.height = Math.round(H * dpr);
+  dpr = window.devicePixelRatio || 1;
+  canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-  mask.width = W;
-  mask.height = Math.min(H, 260);
+  // 在离屏画布上写字，再按 CSS 像素取样，不同屏幕密度一致
+  const off = document.createElement('canvas');
+  off.width = Math.round(W); off.height = Math.round(H);
+  const o = off.getContext('2d', {willReadFrequently:true});
   let size = Math.min(W / 4.2, 220);
-  maskCtx.font = `800 ${size}px Inter, Futura, sans-serif`;
-  const w = maskCtx.measureText(NAME).width;
-  if (w > W * .9) {
-    size *= W * .9 / w;
-    maskCtx.font = `800 ${size}px Inter, Futura, sans-serif`;
-  }
-  maskCtx.textAlign = 'center';
-  maskCtx.textBaseline = 'alphabetic';
-  const m = maskCtx.measureText(NAME);
+  o.font = `800 ${size}px Inter, Futura, sans-serif`;
+  const w = o.measureText(NAME).width;
+  if (w > W * .9) {size *= W * .9 / w; o.font = `800 ${size}px Inter, Futura, sans-serif`}
+  o.textAlign = 'center'; o.textBaseline = 'alphabetic'; o.fillStyle = '#000';
+  const m = o.measureText(NAME);
   const cy = H / 2 - Math.min(H * .04, 30);
-  titleTop = Math.round(cy - mask.height / 2);
-  maskCtx.fillText(NAME, W / 2, cy - titleTop + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2);
-  titleMask = maskCtx.getImageData(0, 0, mask.width, mask.height);
+  const baseline = cy + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2;
+  o.fillText(NAME, W / 2, baseline);
+  textBox = {left:W / 2 - m.width / 2, right:W / 2 + m.width / 2, top:baseline - m.actualBoundingBoxAscent, bottom:baseline + m.actualBoundingBoxDescent};
+  maskW = off.width; maskH = off.height;
+  inkMask = o.getImageData(0, 0, maskW, maskH).data;
 
-  const step = W < 600 ? 1.7 : Math.max(2.4, W / 540);
+  // 取样步长：比原来密一倍左右
+  const step = W < 600 ? 2.1 : Math.max(2.5, W / 560);
   const dark = isDark();
+  const ink = dark ? 'rgba(255,255,255,.8)' : 'rgba(0,0,0,.8)';
+  const blue = dark ? '#5b8cff' : '#2f66f5';
   particles = [];
-  for (let y = 0; y < titleMask.height; y += step) {
-    for (let x = 0; x < W; x += step) {
-      if (!hasInk(x, y + titleTop)) continue;
-      const jitter = step * .72;
-      particles.push(new Dot(x + (Math.random() - .5) * jitter, y + titleTop + (Math.random() - .5) * jitter, dark));
+  for (let y = textBox.top - 2; y < textBox.bottom + 2; y += step)
+    for (let x = textBox.left - 2; x < textBox.right + 2; x += step) {
+      const jx = x + (Math.random() - .5) * step * .8, jy = y + (Math.random() - .5) * step * .8;
+      if (hasInk(jx, jy)) particles.push(new Dot(jx, jy, Math.random() > .86 ? blue : ink));
     }
-  }
-  const colors = [...new Set(particles.map(dot => dot.color))];
-  particleGroups = colors.map(color => ({color, dots:particles.filter(dot => dot.color === color)}));
+  groups = [ink, blue].map(color => ({color, dots:particles.filter(p => p.color === color)}));
+
+  buildReveal();
   placeLabels(m, size, cy);
-  draw(performance.now(), false);
+  if (reduceMotion) {particles.forEach(p => {p.x = p.baseX; p.y = p.baseY}); draw(performance.now(), false)}
 }
 
 function hasInk(x, y) {
-  x = Math.floor(x);
-  y = Math.floor(y) - titleTop;
-  if (!titleMask || x < 0 || x >= W || y < 0 || y >= titleMask.height) return false;
-  return titleMask.data[(y * W + x) * 4 + 3] > 128;
+  x = Math.round(x); y = Math.round(y);
+  if (!inkMask || x < 0 || y < 0 || x >= maskW || y >= maskH) return false;
+  return inkMask[(y * maskW + x) * 4 + 3] > 128;
+}
+function nearName(x, y) {
+  return x > textBox.left - 20 && x < textBox.right + 20 && y > textBox.top - 20 && y < textBox.bottom + 20;
 }
 
-function nearInk(x, y) {
-  return [[0,0],[-8,0],[8,0],[0,-8],[0,8]].some(([dx,dy]) => hasInk(x + dx, y + dy));
-}
+/* ---------- 划开名字后露出来的 AI × Neuro 层 ----------
+   名字下面铺一层小图：AI 用蓝色（网络、attention、梯度下降、公式），
+   Neuro 用珊瑚红（神经元、spike raster、EEG、突触、LIF 方程），两类交替排列 */
+const revealCanvas = document.createElement('canvas');
+const maskCanvas = document.createElement('canvas');
+const trail = [];
 
-function drawReveal() {
-  if (reveal < .01) return;
-  ctx.save();
-  ctx.translate(revealX, revealY);
-  ctx.scale(.73, .73);
-  ctx.globalAlpha = reveal;
-  ctx.strokeStyle = isDark() ? '#a2baff' : '#3558a5';
-  ctx.fillStyle = ctx.strokeStyle;
-  ctx.lineWidth = 1.2;
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-
-  // Circuit pins and a chip, then a neuron with branches and an axon.
-  ctx.strokeRect(-37, -19, 23, 20);
-  ctx.beginPath();
-  for (let i = 0; i < 3; i++) {
-    const x = -33 + i * 7, y = -16 + i * 7;
-    ctx.moveTo(x, -23); ctx.lineTo(x, -19);
-    ctx.moveTo(x, 1); ctx.lineTo(x, 5);
-    ctx.moveTo(-41, y); ctx.lineTo(-37, y);
-    ctx.moveTo(-14, y); ctx.lineTo(-10, y);
-  }
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.arc(23, -9, 5, 0, 2 * Math.PI);
-  ctx.moveTo(19, -12); ctx.lineTo(12, -17); ctx.lineTo(8, -21);
-  ctx.moveTo(12, -17); ctx.lineTo(6, -16);
-  ctx.moveTo(23, -14); ctx.lineTo(24, -23); ctx.lineTo(20, -26);
-  ctx.moveTo(24, -23); ctx.lineTo(29, -25);
-  ctx.moveTo(18, -7); ctx.lineTo(11, -5); ctx.lineTo(7, -1);
-  ctx.moveTo(11, -5); ctx.lineTo(6, -7);
-  ctx.moveTo(28, -8); ctx.bezierCurveTo(36, -12, 37, -4, 45, -8);
-  ctx.lineTo(49, -12);
-  ctx.moveTo(45, -8); ctx.lineTo(49, -5);
-  ctx.stroke();
-  ctx.font = '500 10px "JetBrains Mono", monospace';
-  ctx.textAlign = 'center';
-  ctx.fillText('AI', -25, -5);
-  ctx.fillText('NEURO', 26, 12);
-  ctx.restore();
-}
-
-function playNote(index) {
-  if (!soundEnabled || audioContext?.state !== 'running') return;
-  const now = audioContext.currentTime;
-  const pitches = [60, 64, 67, 69, 72, 76, 79, 81];
-  const frequency = 440 * Math.pow(2, (pitches[index] - 69) / 12);
-  const tone = audioContext.createOscillator();
-  const volume = audioContext.createGain();
-  tone.type = 'sine';
-  tone.frequency.value = frequency;
-  volume.gain.setValueAtTime(.0001, now);
-  volume.gain.exponentialRampToValueAtTime(.11, now + .012);
-  volume.gain.exponentialRampToValueAtTime(.0001, now + .19);
-  tone.connect(volume);
-  volume.connect(muteGain);
-  tone.start(now);
-  tone.stop(now + .2);
-  tone.onended = () => {tone.disconnect(); volume.disconnect()};
-}
-
-function addNote(x, y, time) {
-  const index = (noteIndex++ % 8 + Math.floor(Math.max(0, x / W) * 5)) % 8;
-  notes.push({x, y, time, mark:index % 3 === 0 ? '♫' : '♪'});
-  playNote(index);
-  lastNoteTime = time;
-  travel = 0;
-}
-
-function drawNotes(time) {
-  ctx.save();
-  ctx.font = '22px "Helvetica Neue", sans-serif';
-  ctx.fillStyle = isDark() ? '#a2baff' : '#3558a5';
-  for (let i = notes.length - 1; i >= 0; i--) {
-    const note = notes[i];
-    const age = (time - note.time) / 520;
-    if (age >= 1) {
-      notes.splice(i, 1);
-      continue;
+function buildReveal() {
+  for (const c of [revealCanvas, maskCanvas]) {c.width = canvas.width; c.height = canvas.height}
+  const r = revealCanvas.getContext('2d');
+  r.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const dark = isDark();
+  const AI = dark ? '#7f9cff' : '#2f55d4';
+  const NEURO = dark ? '#ff8a80' : '#d0524f';
+  const h = textBox.bottom - textBox.top;
+  const cell = Math.max(70, Math.min(130, h * .75));
+  const kinds = ['net', 'neuron', 'attn', 'raster', 'grad', 'eeg', 'formulaAI', 'synapse', 'transformer', 'lif'];
+  let k = 0;
+  for (let y = textBox.top - cell * .1; y < textBox.bottom + cell * .1; y += cell * .9) {
+    for (let x = textBox.left; x < textBox.right; x += cell) {
+      const kind = kinds[k++ % kinds.length];
+      const ai = ['net', 'attn', 'grad', 'formulaAI', 'transformer'].includes(kind);
+      motif(r, kind, x + cell / 2 + (Math.random() - .5) * cell * .15, y + cell / 2, cell * .8, ai ? AI : NEURO);
     }
-    ctx.globalAlpha = 1 - age;
-    ctx.fillText(note.mark, note.x + age * 10, note.y - 18 - age * 25);
   }
+}
+
+function label(r, text, x, y, color) {
+  r.font = '500 9.5px "JetBrains Mono", monospace';
+  r.textAlign = 'center'; r.fillStyle = color; r.globalAlpha = .95;
+  r.fillText(text, x, y);
+}
+
+function motif(r, kind, cx, cy, s, color) {
+  r.save();
+  r.strokeStyle = color; r.fillStyle = color; r.lineWidth = 1.1; r.lineCap = 'round'; r.lineJoin = 'round';
+  const h = s / 2;
+  if (kind === 'net') {
+    const layers = [3, 4, 4, 2];
+    const pts = layers.map((n, i) => Array.from({length:n}, (_, j) => [cx - h * .8 + i * s * .8 / 3, cy - h * .55 + (j + .5) * s * .65 / n]));
+    r.globalAlpha = .45; r.beginPath();
+    for (let i = 0; i < pts.length - 1; i++) for (const a of pts[i]) for (const b of pts[i + 1]) {r.moveTo(...a); r.lineTo(...b)}
+    r.stroke(); r.globalAlpha = 1;
+    for (const layer of pts) for (const [x, y] of layer) {r.beginPath(); r.arc(x, y, 2.6, 0, 7); r.fill()}
+    label(r, 'MLP', cx, cy + h * .62, color);
+  } else if (kind === 'attn') {
+    const n = 6, c = s * .6 / n;
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+      r.globalAlpha = j > i ? .08 : .2 + .8 * Math.random() * (1 - (i - j) / n);
+      r.fillRect(cx - n * c / 2 + j * c, cy - h * .6 + i * c, c - 1, c - 1);
+    }
+    r.globalAlpha = 1;
+    label(r, 'softmax(QKᵀ/√d)', cx, cy + h * .62, color);
+  } else if (kind === 'grad') {
+    for (let i = 1; i <= 4; i++) {r.globalAlpha = .25 + i * .1; r.beginPath(); r.ellipse(cx + 6, cy - 4, i * s * .1, i * s * .065, -.4, 0, 7); r.stroke()}
+    r.globalAlpha = 1; r.beginPath();
+    const path = [[-.42, -.38], [-.22, -.3], [-.12, -.14], [0, -.08], [.05, -.04]];
+    path.forEach(([px, py], i) => {const x = cx + px * s, y = cy + py * s; i ? r.lineTo(x, y) : r.moveTo(x, y)});
+    r.stroke();
+    path.forEach(([px, py]) => {r.beginPath(); r.arc(cx + px * s, cy + py * s, 1.8, 0, 7); r.fill()});
+    label(r, 'θ ← θ − η∇L', cx, cy + h * .62, color);
+  } else if (kind === 'formulaAI') {
+    r.font = 'italic 500 13px "JetBrains Mono", monospace'; r.textAlign = 'center';
+    r.fillText('y = σ(Wx + b)', cx, cy - 8);
+    r.globalAlpha = .7; r.font = '500 10px "JetBrains Mono", monospace';
+    r.fillText('ReLU · GELU · tanh', cx, cy + 12);
+  } else if (kind === 'transformer') {
+    const bw = s * .5, bh = s * .13;
+    ['Attention', 'Add & Norm', 'FFN'].forEach((t, i) => {
+      const y = cy - h * .55 + i * bh * 1.6;
+      r.globalAlpha = .9; r.strokeRect(cx - bw / 2, y, bw, bh);
+      r.font = '500 8.5px "JetBrains Mono", monospace'; r.textAlign = 'center'; r.fillText(t, cx, y + bh * .72);
+    });
+    label(r, 'Transformer', cx, cy + h * .62, color);
+  } else if (kind === 'neuron') {
+    r.beginPath(); r.arc(cx - h * .1, cy - h * .05, s * .07, 0, 7); r.fill();
+    const branch = (x, y, ang, len, depth) => {
+      if (depth === 0) return;
+      const x2 = x + Math.cos(ang) * len, y2 = y + Math.sin(ang) * len;
+      r.lineWidth = .4 + depth * .35; r.beginPath(); r.moveTo(x, y); r.lineTo(x2, y2); r.stroke();
+      branch(x2, y2, ang - .45 + (Math.random() - .5) * .3, len * .68, depth - 1);
+      branch(x2, y2, ang + .45 + (Math.random() - .5) * .3, len * .68, depth - 1);
+    };
+    for (let i = 0; i < 4; i++) branch(cx - h * .1, cy - h * .05, Math.PI * (.75 + i * .22), s * .16, 3);
+    r.lineWidth = 1.3; r.beginPath(); r.moveTo(cx - h * .1 + s * .07, cy - h * .05);
+    r.bezierCurveTo(cx + h * .2, cy - h * .3, cx + h * .35, cy + h * .2, cx + h * .75, cy - h * .05); r.stroke();
+    for (const t of [-.08, 0, .08]) {r.beginPath(); r.arc(cx + h * .78, cy - h * .05 + t * s, 1.8, 0, 7); r.fill()}
+    label(r, 'neuron', cx, cy + h * .62, color);
+  } else if (kind === 'raster') {
+    for (let i = 0; i < 7; i++) {
+      const y = cy - h * .55 + i * s * .085;
+      for (let x = cx - h * .8; x < cx + h * .8; x += 3) if (Math.random() < .07) {r.beginPath(); r.moveTo(x, y); r.lineTo(x, y + s * .05); r.stroke()}
+    }
+    label(r, 'spike raster', cx, cy + h * .62, color);
+  } else if (kind === 'eeg') {
+    for (let k = 0; k < 2; k++) {
+      r.globalAlpha = k ? .5 : 1; r.beginPath();
+      for (let i = 0; i <= 100; i++) {
+        const x = cx - h * .85 + i / 100 * s * .85;
+        const env = Math.exp(-Math.pow((i - 50) / 26, 2));
+        const y = cy - h * .3 + k * s * .2 + (Math.sin(i * .62 + k) * env * s * .11 + Math.sin(i * 1.9) * s * .015);
+        i ? r.lineTo(x, y) : r.moveTo(x, y);
+      }
+      r.stroke();
+    }
+    r.globalAlpha = 1;
+    label(r, 'EEG · μ rhythm', cx, cy + h * .62, color);
+  } else if (kind === 'synapse') {
+    r.beginPath(); r.arc(cx - h * .2, cy - h * .25, s * .14, Math.PI * .1, Math.PI * 1.9); r.stroke();
+    r.beginPath(); r.moveTo(cx - h * .85, cy - h * .25); r.lineTo(cx - h * .2 - s * .14, cy - h * .25); r.stroke();
+    for (let i = 0; i < 6; i++) {r.beginPath(); r.arc(cx - h * .2 + (Math.random() - .3) * s * .12, cy - h * .25 + (Math.random() - .5) * s * .14, 1.6, 0, 7); r.stroke()}
+    r.beginPath(); r.moveTo(cx + h * .1, cy - h * .55); r.quadraticCurveTo(cx - h * .02, cy - h * .25, cx + h * .1, cy + h * .05); r.stroke();
+    label(r, 'Δw ∝ pre · post', cx, cy + h * .62, color);
+  } else if (kind === 'lif') {
+    r.font = 'italic 500 12px "JetBrains Mono", monospace'; r.textAlign = 'center';
+    r.fillText('τ dV/dt = −V + RI', cx, cy - 10);
+    r.beginPath();
+    let v = 0;
+    for (let i = 0; i <= 60; i++) {
+      v += .055; const x = cx - h * .7 + i / 60 * s * .7;
+      if (v > 1) {r.lineTo(x, cy + 2); v = 0}
+      const y = cy + 22 - v * 18; i ? r.lineTo(x, y) : r.moveTo(x, y);
+    }
+    r.stroke();
+  }
+  r.restore();
+}
+
+function drawReveal(now) {
+  // 鼠标当前位置一直露出；划过的轨迹 700ms 内慢慢合上，和粒子回位的节奏一致
+  while (trail.length && now - trail[0].t > 700) trail.shift();
+  const spots = mouse.inside && nearName(mouse.x, mouse.y) ? [...trail, {x:mouse.x, y:mouse.y, t:now}] : trail;
+  if (!spots.length) return;
+  const R = mouse.radius * .95;
+  // 只处理轨迹覆盖到的那一块，避免每帧合成整张画布
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const p of spots) {x0 = Math.min(x0, p.x - R); y0 = Math.min(y0, p.y - R); x1 = Math.max(x1, p.x + R); y1 = Math.max(y1, p.y + R)}
+  x0 = Math.max(0, Math.floor(x0 * dpr)); y0 = Math.max(0, Math.floor(y0 * dpr));
+  x1 = Math.min(canvas.width, Math.ceil(x1 * dpr)); y1 = Math.min(canvas.height, Math.ceil(y1 * dpr));
+  const bw = x1 - x0, bh = y1 - y0;
+  if (bw <= 0 || bh <= 0) return;
+  const m = maskCanvas.getContext('2d');
+  m.setTransform(1, 0, 0, 1, 0, 0);
+  m.globalCompositeOperation = 'source-over';
+  m.clearRect(x0, y0, bw, bh);
+  m.setTransform(dpr, 0, 0, dpr, 0, 0);
+  for (const p of spots) {
+    const a = 1 - (now - p.t) / 700;
+    const g = m.createRadialGradient(p.x, p.y, 0, p.x, p.y, R);
+    g.addColorStop(0, `rgba(0,0,0,${a})`); g.addColorStop(.65, `rgba(0,0,0,${a * .8})`); g.addColorStop(1, 'rgba(0,0,0,0)');
+    m.fillStyle = g; m.fillRect(p.x - R, p.y - R, R * 2, R * 2);
+  }
+  m.setTransform(1, 0, 0, 1, 0, 0);
+  m.globalCompositeOperation = 'source-in';
+  m.drawImage(revealCanvas, x0, y0, bw, bh, x0, y0, bw, bh);
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.drawImage(maskCanvas, x0, y0, bw, bh, x0, y0, bw, bh);
   ctx.restore();
 }
 
-let revealX = 0, revealY = 0, particleGroups = [];
-function draw(time, move = true) {
+function draw(now, move = true) {
   ctx.clearRect(0, 0, W, H);
-  if (move) {
-    reveal += ((wasOnName ? 1 : 0) - reveal) * .24;
-    drawReveal();
-  }
-  for (const {color, dots} of particleGroups) {
+  drawReveal(now);
+  for (const {color, dots} of groups) {
+    // 点直径只有 1–2px，用 fillRect 和画圆看不出区别，但快三倍
     ctx.fillStyle = color;
     for (const p of dots) {
       if (move) p.update();
-      ctx.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size);
+      const d = p.size * 1.8;
+      ctx.fillRect(p.x - d / 2, p.y - d / 2, d, d);
     }
   }
-  drawNotes(time);
+  if (move) sound.tick(now);
 }
-function loop(time) {
-  draw(time);
-  raf = requestAnimationFrame(loop);
-}
+function loop(now) {draw(now); raf = requestAnimationFrame(loop)}
 
 function placeLabels(m, size, cy) {
   const left = W / 2 - m.width / 2, right = W / 2 + m.width / 2;
   const top = cy - size * .5;
-  const lb1 = document.querySelector('#lb1'), lb2 = document.querySelector('#lb2'), chip = document.querySelector('#chip');
-  lb1.style.left = `${left + size * .2}px`; lb1.style.top = `${top - 26}px`;
-  chip.style.left = `${right - size * 1.3}px`; chip.style.top = `${top - 30}px`;
-  lb2.style.left = `${left + size * .4}px`; lb2.style.top = `${cy + size * .62}px`;
+  const set = (id, x, y) => {const el = document.querySelector(id); el.style.left = `${x}px`; el.style.top = `${y}px`};
+  set('#lb1', left + size * .2, top - 26);
+  set('#chip', right - size * 1.3, top - 30);
+  set('#lb2', left + size * .4, cy + size * .62);
+  set('#hint', right - size * 2.2, cy + size * .62);
 }
 
-function setMouse(event) {
-  const rect = canvas.getBoundingClientRect();
-  const x = event.clientX - rect.left, y = event.clientY - rect.top;
-  const onName = nearInk(x, y);
-  const time = performance.now();
-  if (onName) {
-    revealX = Math.max(50, Math.min(W - 50, x));
-    revealY = y;
-    travel += wasOnName ? Math.hypot(x - mouse.x, y - mouse.y) : 0;
-    if ((!wasOnName && time - lastNoteTime >= 55) || (travel >= 7 && time - lastNoteTime >= 85)) {
-      addNote(x, y, time);
+/* ---------- 声音 ----------
+   划过名字时按位置弹音：左边低、右边高，和弦按 Am – F – C – G 循环，
+   一直在动就连成一段旋律；停下来 0.15s 内淡出 */
+const sound = (() => {
+  const Engine = window.AudioContext || window.webkitAudioContext;
+  const btn = document.querySelector('#sound');
+  const hint = document.querySelector('#hint');
+  let ac = null, bus = null, enabled = true, lastMove = 0, lastNote = 0, travel = 0, count = 0, chord = 0, fading = false;
+  const CHORDS = [
+    [220, 261.63, 329.63, 440, 523.25, 659.25, 880],      // Am
+    [174.61, 220, 261.63, 349.23, 440, 523.25, 698.46],   // F
+    [261.63, 329.63, 392, 523.25, 659.25, 783.99, 1046.5],// C
+    [196, 246.94, 293.66, 392, 493.88, 587.33, 783.99]    // G
+  ];
+  if (!Engine) {btn.hidden = true; hint.classList.add('off')}
+
+  function unlock() {
+    if (!Engine || !enabled) return;
+    if (!ac) {
+      ac = new Engine();
+      const master = ac.createGain(); master.gain.value = .9;
+      const comp = ac.createDynamicsCompressor();
+      bus = ac.createGain(); bus.gain.value = 0;
+      bus.connect(comp); comp.connect(master); master.connect(ac.destination);
     }
-  } else {
-    travel = 0;
+    ac.resume().then(() => hint.classList.add('off')).catch(() => {});
   }
-  mouse.x = x;
-  mouse.y = y;
-  wasOnName = onName;
-  if (reduceMotion) {
-    draw(time, false);
-    clearTimeout(noteTimer);
-    noteTimer = setTimeout(() => draw(performance.now(), false), 540);
+  ['pointerdown', 'keydown', 'touchstart'].forEach(e => window.addEventListener(e, unlock, {passive:true}));
+
+  btn.addEventListener('click', e => {
+    enabled = !enabled;
+    btn.textContent = enabled ? 'SOUND ON' : 'SOUND OFF';
+    btn.setAttribute('aria-pressed', String(enabled));
+    if (ac) enabled ? ac.resume() : ac.suspend();
+  });
+
+  function voice(freq, peak, decay) {
+    const t = ac.currentTime, out = ac.createGain();
+    out.gain.setValueAtTime(.0001, t);
+    out.gain.linearRampToValueAtTime(peak, t + .006);
+    out.gain.exponentialRampToValueAtTime(.0001, t + decay);
+    out.connect(bus);
+    [['sine', 1, .7], ['sine', 2, .12], ['triangle', 3, .05]].forEach(([type, mul, g]) => {
+      const o = ac.createOscillator(), gg = ac.createGain();
+      o.type = type; o.frequency.value = freq * mul; gg.gain.value = g;
+      o.connect(gg); gg.connect(out); o.start(t); o.stop(t + decay + .05);
+    });
   }
+
+  function move(x, y, dist, now) {
+    if (!ac || ac.state !== 'running' || !enabled) return;
+    if (!nearName(x, y)) return;
+    lastMove = now; travel += dist;
+    if (fading || bus.gain.value < .5) {
+      bus.gain.cancelScheduledValues(ac.currentTime);
+      bus.gain.setTargetAtTime(1, ac.currentTime, .01);
+      fading = false;
+    }
+    // 动得越快音越密，但最密 85ms 一个
+    if (travel < 12 || now - lastNote < 85) return;
+    travel = 0; lastNote = now;
+    if (count % 8 === 0) {chord = (chord + (count ? 1 : 0)) % CHORDS.length; voice(CHORDS[chord][0] / 2, .16, 1.6)}
+    const tones = CHORDS[chord];
+    const pos = Math.max(0, Math.min(.999, (x - textBox.left) / (textBox.right - textBox.left)));
+    voice(tones[1 + Math.floor(pos * (tones.length - 1))], .11, .9);
+    count++;
+  }
+
+  function tick(now) {
+    if (!ac || !bus || fading) return;
+    if (now - lastMove > 140 && bus.gain.value > .01) {
+      bus.gain.cancelScheduledValues(ac.currentTime);
+      bus.gain.setTargetAtTime(0, ac.currentTime, .05);
+      fading = true;
+    }
+  }
+  return {move, tick};
+})();
+
+/* ---------- 鼠标 ---------- */
+function setMouse(e) {
+  const r = canvas.getBoundingClientRect();
+  const t = e.touches ? e.touches[0] : e;
+  const x = t.clientX - r.left, y = t.clientY - r.top, now = performance.now();
+  const dist = mouse.inside ? Math.hypot(x - mouse.x, y - mouse.y) : 0;
+  if (mouse.inside && dist > 4) trail.push({x:mouse.x, y:mouse.y, t:now});
+  if (trail.length > 60) trail.shift();
+  mouse.x = x; mouse.y = y; mouse.inside = true;
+  sound.move(x, y, dist, now);
 }
-function clearMouse() {
-  mouse.x = -1000;
-  mouse.y = -1000;
-  travel = 0;
-  wasOnName = false;
-}
-let noteTimer;
-canvas.addEventListener('pointermove', setMouse);
-canvas.addEventListener('pointerdown', event => {if (event.pointerType !== 'mouse') setMouse(event)});
-canvas.addEventListener('pointerleave', clearMouse);
-canvas.addEventListener('pointerup', event => {if (event.pointerType !== 'mouse') clearMouse()});
-canvas.addEventListener('pointercancel', clearMouse);
+function clearMouse() {mouse.x = -1e3; mouse.y = -1e3; mouse.inside = false}
+hero.addEventListener('mousemove', setMouse);
+hero.addEventListener('touchmove', setMouse, {passive:true});
+hero.addEventListener('mouseleave', clearMouse);
+hero.addEventListener('touchend', clearMouse);
 
 let resizeTimer;
 new ResizeObserver(() => {clearTimeout(resizeTimer); resizeTimer = setTimeout(buildParticles, 80)}).observe(hero);
-new IntersectionObserver(([entry]) => {
+new IntersectionObserver(([e]) => {
   cancelAnimationFrame(raf);
-  if (entry.isIntersecting && !reduceMotion) raf = requestAnimationFrame(loop);
-  else clearMouse();
+  if (e.isIntersecting && !reduceMotion) raf = requestAnimationFrame(loop);
 }).observe(hero);
-document.fonts.load('800 100px Inter').then(buildParticles, buildParticles);
+document.fonts.load('800 100px Inter').then(() => document.fonts.ready).then(buildParticles);
 
 /* scramble-decode for the small HUD labels */
 const CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$%^&*()_+{}|:<>?';
