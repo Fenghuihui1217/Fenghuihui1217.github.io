@@ -1,0 +1,381 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Xinhui Feng — computer science, machine learning, and neuroscience.">
+<title>Xinhui Feng — Portfolio</title>
+<script>
+try {
+  const theme = localStorage.getItem('xf-theme');
+  if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme;
+} catch {}
+</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+:root {
+  color-scheme: light;
+  --bg:#f6f7f9; --ink:#20232a; --muted:#545e70; --line:#d6dce6;
+  --grid:rgba(82,113,174,.085); --accent:#46659e; --card:#fff; --plot:#e7eefb;
+  --mono:"JetBrains Mono",monospace;
+}
+[data-theme="dark"] {
+  color-scheme:dark;
+  --bg:#11141b; --ink:#edf1f9; --muted:#aeb8ca; --line:#333e51;
+  --grid:rgba(112,172,222,.10); --accent:#92bee9; --card:#191f2a; --plot:#202d43;
+}
+* {box-sizing:border-box}
+html {scroll-behavior:smooth}
+body {margin:0;background:var(--bg);color:var(--ink);font:1rem/1.65 system-ui,sans-serif}
+a {color:inherit}
+button {font:inherit;color:inherit;cursor:pointer}
+a:focus-visible,button:focus-visible {outline:2px solid var(--accent);outline-offset:5px}
+header {height:64px;padding:0 clamp(16px,5vw,76px);display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line)}
+header a {text-decoration:none}
+.brand, nav, .hud, .scroll, .tag {font-family:var(--mono)}
+.brand {font-weight:500;white-space:nowrap}
+nav {display:flex;align-items:center;gap:clamp(12px,3vw,36px);font-size:.875rem}
+nav a:hover,.scroll:hover {color:var(--accent)}
+#theme {border:1px solid var(--line);background:var(--card);border-radius:6px;padding:4px 10px}
+.hero {
+  position:relative;isolation:isolate;min-height:calc(100svh - 64px);display:grid;place-items:center;
+  padding:90px 18px 112px;overflow:hidden;
+  background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+  background-size:40px 40px;background-position:center;
+}
+.center {width:min(100%,1280px);text-align:center}
+.name-stage {position:relative;height:clamp(105px,22vw,290px);display:grid;place-items:center}
+h1 {margin:0;font-family:"Archivo Black","Arial Black",system-ui,sans-serif;font-size:clamp(25px,11.4vw,170px);font-weight:900;line-height:1;letter-spacing:-.055em;white-space:nowrap}
+canvas#particles {position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.rendered h1 {color:transparent}
+.intro {color:var(--muted);font-family:var(--mono);font-size:clamp(.9rem,2vw,1.05rem);min-height:3.5em;margin:clamp(6px,3vw,28px) auto 0;max-width:44ch}
+.caret {color:var(--accent);animation:blink 1.05s steps(1) infinite}
+@keyframes blink {50% {opacity:0}}
+.hud {position:absolute;top:clamp(29px,5vw,72px);left:clamp(30px,6vw,94px);font-size:.8125rem;color:var(--muted)}
+.hud b {color:var(--accent);margin-right:.4em}
+.frame {position:absolute;width:22px;height:22px;border:1px solid var(--line);pointer-events:none}
+.tl {top:18px;left:18px;border-right:0;border-bottom:0}
+.tr {top:18px;right:18px;border-left:0;border-bottom:0}
+.bl {bottom:18px;left:18px;border-right:0;border-top:0}
+.br {bottom:18px;right:18px;border-left:0;border-top:0}
+.star {position:absolute;width:18px;color:var(--accent);opacity:.55;animation:spin 24s linear infinite;pointer-events:none;z-index:-1}
+.star:nth-of-type(2) {animation-direction:reverse}
+@keyframes spin {to {transform:rotate(360deg)}}
+.scroll {position:absolute;bottom:30px;display:grid;text-align:center;text-decoration:none;color:var(--muted);font-size:.875rem}
+.scroll span {font-size:1.25rem}
+.content {max-width:1220px;margin:auto;padding:clamp(56px,8vw,110px) clamp(20px,5vw,64px)}
+.content + .content {padding-top:0}
+h2 {font-size:clamp(2rem,5vw,3.5rem);line-height:1.1;letter-spacing:-.045em;margin:0 0 28px}
+.cards {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+article {border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--card)}
+article canvas {width:100%;aspect-ratio:2;display:block;background:var(--plot)}
+.card-copy {padding:20px}
+.tag {font-size:.8125rem;color:var(--accent);margin:0}
+h3 {line-height:1.25;margin:10px 0;font-size:1.2rem}
+p {margin:0 0 12px}
+.card-copy p:not(.tag), .content > p {color:var(--muted)}
+details {margin-top:14px}
+summary {cursor:pointer;color:var(--accent)}
+details p {margin-top:8px}
+footer {padding:30px clamp(20px,5vw,76px);border-top:1px solid var(--line);color:var(--muted)}
+@media(max-width:780px) {.cards {grid-template-columns:1fr} article canvas {max-height:220px}}
+@media(max-width:430px) {.brand {font-size:.8rem} nav {gap:10px;font-size:.75rem} #theme {padding:4px 6px}}
+@media(prefers-reduced-motion:reduce) {*,*::before,*::after {animation:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<header>
+  <a class="brand" href="#home">Xinhui Feng</a>
+  <nav aria-label="Main navigation">
+    <a href="#projects">Projects</a><a href="#about">About</a><a href="#contact">Contact</a>
+    <button id="theme" type="button" aria-label="Toggle dark theme" aria-pressed="false">Dark</button>
+  </nav>
+</header>
+<main>
+<section class="hero" id="home" aria-labelledby="name">
+  <span class="frame tl" aria-hidden="true"></span><span class="frame tr" aria-hidden="true"></span>
+  <span class="frame bl" aria-hidden="true"></span><span class="frame br" aria-hidden="true"></span>
+  <p class="hud" aria-hidden="true"><b>●</b>SYS.READY</p>
+  <svg class="star" style="top:20%;left:22%" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 0 14.8 9.2 24 12 14.8 14.8 12 24 9.2 14.8 0 12 9.2 9.2Z"/></svg>
+  <svg class="star" style="top:28%;right:13%;width:26px" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 0 14.8 9.2 24 12 14.8 14.8 12 24 9.2 14.8 0 12 9.2 9.2Z"/></svg>
+  <svg class="star" style="bottom:22%;right:25%;width:14px" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 0 14.8 9.2 24 12 14.8 14.8 12 24 9.2 14.8 0 12 9.2 9.2Z"/></svg>
+  <div class="center">
+    <div class="name-stage"><h1 id="name" aria-label="Xinhui Feng">XINHUI.FENG</h1><canvas id="particles" aria-hidden="true"></canvas></div>
+    <p class="intro" aria-label="Exploring computer science, machine learning, and neuroscience."><span id="typed" aria-hidden="true">Exploring computer science, machine learning, and neuroscience.</span><span class="caret" aria-hidden="true">|</span></p>
+  </div>
+  <a class="scroll" href="#projects" aria-label="Scroll to projects">&gt; initiate_scroll()<span aria-hidden="true">↓</span></a>
+</section>
+<section class="content" id="projects">
+  <h2>Projects</h2>
+  <p>Figures illustrate each project’s approach.</p>
+  <div class="cards">
+    <article>
+      <canvas class="figure" data-figure="eeg" role="img" aria-label="Illustration of three EEG traces"></canvas>
+      <div class="card-copy"><p class="tag">EEG · BCI</p><h3>Predicting BCI performance</h3><p>Can EEG features predict how well someone will perform in a sensorimotor rhythm BCI?</p><details><summary>Project outline</summary><p>Extract candidate features from EEG, then compare their predictive value on held out participants.</p></details></div>
+    </article>
+    <article>
+      <canvas class="figure" data-figure="cells" role="img" aria-label="Illustrative embedding of three cell clusters"></canvas>
+      <div class="card-copy"><p class="tag">Single cell · ML</p><h3>Brain cell annotation with scGPT</h3><p>A reproduction project exploring how scGPT representations can support brain cell type annotation.</p><details><summary>Project outline</summary><p>Compare predictions from scGPT representations with a baseline based on gene expression.</p></details></div>
+    </article>
+    <article>
+      <canvas class="figure" data-figure="plasticity" role="img" aria-label="Conceptual plot of two plasticity curves against spike timing"></canvas>
+      <div class="card-copy"><p class="tag">Computational neuroscience</p><h3>Plasticity rule discovery</h3><p>Exploring how models can infer rules for how synapses change in response to activity.</p><details><summary>Project outline</summary><p>Fit candidate rules and compare how well they account for changes in synaptic strength.</p></details></div>
+    </article>
+  </div>
+</section>
+<section class="content" id="about">
+  <h2>About</h2>
+  <p>I’m Xinhui Feng, an M2 student in Artificial Intelligence, Systems and Data (IASD) at Paris Dauphine, with a background in Media Informatics at RWTH Aachen. I’m interested in applying machine learning to questions in neuroscience.</p>
+</section>
+<section class="content" id="contact">
+  <h2>CV &amp; Contact</h2>
+  <p><a href="https://github.com/Fenghuihui1217">GitHub</a></p>
+  <!-- Add verified CV PDF, email and project repository links here. -->
+</section>
+</main>
+<footer>Xinhui Feng</footer>
+<script>
+const root = document.documentElement;
+const themeButton = document.querySelector('#theme');
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const finePointer = matchMedia('(pointer: fine)');
+const canvas = document.querySelector('#particles');
+const stage = canvas.parentElement;
+const hero = document.querySelector('.hero');
+const context = canvas.getContext('2d');
+const mask = document.createElement('canvas');
+const maskContext = mask.getContext('2d', {willReadFrequently:true});
+let particles = [];
+let palette, width, height, squareSize;
+let frameId = 0;
+let previousTime = 0;
+let visible = true;
+const pointer = {x:0,y:0,active:false};
+const radius = 80;
+const linkDistance = 18;
+
+function syncTheme() {
+  const dark = root.dataset.theme === 'dark';
+  palette = dark ? ['#e6e9f0','#a0a9ba','#70ACDE'] : ['#2b2b2b','#8a8a8a','#5271AE'];
+  themeButton.textContent = dark ? 'Light' : 'Dark';
+  themeButton.setAttribute('aria-pressed', String(dark));
+  if (reduceMotion.matches && particles.length) draw(0);
+  drawFigures();
+}
+themeButton.addEventListener('click', () => {
+  root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
+  try {localStorage.setItem('xf-theme',root.dataset.theme)} catch {}
+  syncTheme();
+});
+
+function sampleName() {
+  if (!context || !maskContext) return;
+  width = stage.clientWidth;
+  height = stage.clientHeight;
+  if (!width || !height) return;
+  const dpr = Math.min(window.devicePixelRatio || 1,2);
+  canvas.width = Math.round(width*dpr);
+  canvas.height = Math.round(height*dpr);
+  context.setTransform(dpr,0,0,dpr,0,0);
+  mask.width = width;
+  mask.height = height;
+  const name = document.querySelector('#name').textContent;
+  let size = height*.86;
+  maskContext.font = '400 '+size+'px "Archivo Black","Arial Black",sans-serif';
+  size *= Math.min(1,width*.95/maskContext.measureText(name).width);
+  maskContext.font = '400 '+size+'px "Archivo Black","Arial Black",sans-serif';
+  const metrics = maskContext.measureText(name);
+  const baseline = (height+metrics.actualBoundingBoxAscent-metrics.actualBoundingBoxDescent)/2;
+  maskContext.fillText(name,(width-metrics.width)/2,baseline);
+  const pixels = maskContext.getImageData(0,0,width,height).data;
+  const step = finePointer.matches ? 4 : width < 500 ? 5 : 6;
+  squareSize = width < 500 ? 2.5 : 3;
+  pointer.active = false;
+  particles = [];
+  for (let y=0;y<height;y+=step) {
+    for (let x=0;x<width;x+=step) {
+      if (pixels[(y*width+x)*4+3]<110) continue;
+      const color = Math.random();
+      particles.push({x,y,homeX:x,homeY:y,vx:0,vy:0,glow:0,color:color<.7?0:color<.9?1:2});
+    }
+  }
+  stage.classList.toggle('rendered',particles.length>0);
+  draw(0);
+  start();
+}
+
+function draw(dt) {
+  context.clearRect(0,0,width,height);
+  const buckets = new Map();
+  const active = [];
+  for (const p of particles) {
+    if (dt) {
+      const dx = p.x-pointer.x;
+      const dy = p.y-pointer.y;
+      const distance = pointer.active ? Math.hypot(dx,dy) : radius;
+      p.vx += (p.homeX-p.x)*.095*dt;
+      p.vy += (p.homeY-p.y)*.095*dt;
+      p.glow *= Math.pow(.87,dt);
+      if (distance<radius) {
+        const force = (1-distance/radius)*6.5*dt;
+        p.vx += (distance>.01 ? dx/distance : 1)*force;
+        p.vy += (distance>.01 ? dy/distance : 0)*force;
+        p.glow = Math.max(p.glow,1-distance/radius*.75);
+      }
+      const damping = Math.pow(.88,dt);
+      p.vx *= damping;
+      p.vy *= damping;
+      p.x += p.vx*dt;
+      p.y += p.vy*dt;
+    }
+    if (p.glow>.32 && pointer.active && Math.hypot(p.x-pointer.x,p.y-pointer.y)<radius) {
+      const col = Math.floor(p.x/linkDistance);
+      const row = Math.floor(p.y/linkDistance);
+      const key = col+','+row;
+      if (!buckets.has(key)) buckets.set(key,[]);
+      buckets.get(key).push(p);
+      active.push({p,col,row});
+    }
+  }
+  context.strokeStyle = '#70ACDE';
+  context.globalAlpha = .23;
+  context.lineWidth = .65;
+  context.beginPath();
+  for (const {p,col,row} of active) {
+    let links = 0;
+    for (let cy=row-1;cy<=row+1 && links<3;cy++) {
+      for (let cx=col-1;cx<=col+1 && links<3;cx++) {
+        for (const near of buckets.get(cx+','+cy) || []) {
+          if (near.x<=p.x || Math.hypot(p.x-near.x,p.y-near.y)>=linkDistance) continue;
+          context.moveTo(p.x,p.y);
+          context.lineTo(near.x,near.y);
+          if (++links>=3) break;
+        }
+      }
+    }
+  }
+  context.stroke();
+  context.globalAlpha = 1;
+  for (let color=0;color<3;color++) {
+    context.fillStyle = palette[color];
+    for (const p of particles) {
+      if (p.color===color) context.fillRect(p.x,p.y,squareSize,squareSize);
+    }
+  }
+  context.fillStyle = '#70ACDE';
+  for (const p of particles) {
+    if (p.glow<.035) continue;
+    context.globalAlpha = p.glow;
+    context.fillRect(p.x,p.y,squareSize,squareSize);
+  }
+  context.globalAlpha = 1;
+}
+
+function tick(time) {
+  const dt = previousTime ? Math.min((time-previousTime)/16.667,1.6) : 1;
+  previousTime = time;
+  draw(dt);
+  frameId = requestAnimationFrame(tick);
+}
+function start() {
+  if (!frameId && particles.length && visible && !reduceMotion.matches) frameId=requestAnimationFrame(tick);
+}
+function stop() {
+  cancelAnimationFrame(frameId);
+  frameId = 0;
+  previousTime = 0;
+}
+function setPointer(event) {
+  if (reduceMotion.matches) return;
+  const rect = canvas.getBoundingClientRect();
+  pointer.x = event.clientX-rect.left;
+  pointer.y = event.clientY-rect.top;
+  pointer.active = true;
+}
+function clearPointer() {pointer.active=false}
+hero.addEventListener('pointermove',setPointer,{passive:true});
+hero.addEventListener('pointerdown',setPointer,{passive:true});
+hero.addEventListener('pointerleave',clearPointer);
+hero.addEventListener('pointercancel',clearPointer);
+hero.addEventListener('pointerup',event => {if(event.pointerType!=='mouse') clearPointer()});
+new IntersectionObserver(([entry]) => {
+  visible=entry.isIntersecting;
+  if (visible) start();
+  else {clearPointer();stop()}
+}).observe(hero);
+reduceMotion.addEventListener('change',()=>{stop();clearPointer();sampleName()});
+new ResizeObserver(sampleName).observe(stage);
+document.fonts.ready.then(sampleName);
+
+const typed = document.querySelector('#typed');
+const subtitle = typed.textContent;
+if (!reduceMotion.matches) {
+  let index = 0;
+  typed.textContent = '';
+  const write = () => {
+    index = reduceMotion.matches ? subtitle.length : index+1;
+    typed.textContent = subtitle.slice(0,index);
+    if(index<subtitle.length) setTimeout(write,24);
+  };
+  setTimeout(write,180);
+}
+
+function drawFigures() {
+  document.querySelectorAll('.figure').forEach(figure => {
+    figure.width = 720;
+    figure.height = 360;
+    const ctx = figure.getContext('2d');
+    if (!ctx) return;
+    ctx.scale(2,2);
+    const dark = root.dataset.theme === 'dark';
+    const colors = dark ? ['#9bc9f6','#c0b1fb','#73d4ca'] : ['#315ea9','#7858a9','#198b87'];
+    ctx.strokeStyle = dark ? '#41516b' : '#bccce2';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for(let x=20;x<360;x+=20) {ctx.moveTo(x,0);ctx.lineTo(x,180)}
+    for(let y=20;y<180;y+=20) {ctx.moveTo(0,y);ctx.lineTo(360,y)}
+    ctx.stroke();
+    if(figure.dataset.figure==='eeg') {
+      colors.forEach((color,band) => {
+        ctx.beginPath();
+        ctx.strokeStyle=color;
+        ctx.lineWidth=1.75;
+        for(let x=0;x<294;x++) {
+          const envelope = 5+12*Math.exp(-Math.pow((x-142-band*16)/39,2));
+          const y=42+band*48+envelope*Math.sin(x*.22+band)*Math.sin(x*.061+1)+3*Math.sin(x*.73);
+          if(x===0) ctx.moveTo(42,y);else ctx.lineTo(42+x,y);
+        }
+        ctx.stroke();
+        ctx.fillStyle=color;ctx.font='10px monospace';ctx.fillText(['C3','Cz','C4'][band],17,45+band*48);
+      });
+    } else if(figure.dataset.figure==='cells') {
+      colors.forEach((color,cluster)=>{
+        const [cx,cy]=[[101,104],[183,53],[261,112]][cluster];
+        ctx.fillStyle=color;ctx.globalAlpha=.72;
+        for(let i=1;i<=105;i++){
+          const angle=i*2.39996;
+          const radius=Math.sqrt(i/105)*(34+7*Math.cos(i*1.9));
+          ctx.beginPath();
+          ctx.arc(cx+Math.cos(angle)*radius*1.35,cy+Math.sin(angle)*radius,1.6,0,Math.PI*2);
+          ctx.fill();
+        }
+      });
+    } else {
+      ctx.strokeStyle=dark?'#aeb8ca':'#586c88';
+      ctx.beginPath();ctx.moveTo(42,90);ctx.lineTo(322,90);ctx.moveTo(180,22);ctx.lineTo(180,151);ctx.stroke();
+      colors.slice(0,2).forEach((color,curve)=>{
+        ctx.strokeStyle=color;ctx.lineWidth=2.4;ctx.beginPath();
+        for(let x=-132;x<=132;x++){
+          const y=90-(x<0?-1:1)*(x<0?42:57)*Math.exp(-Math.abs(x)/(curve?52:25))*(curve?.65:1);
+          if(x===-132 || x===0) ctx.moveTo(x+180,y);else ctx.lineTo(x+180,y);
+        }
+        ctx.stroke();
+      });
+      ctx.fillStyle=dark?'#aeb8ca':'#586c88';ctx.font='11px monospace';ctx.fillText('Spike timing',234,152);
+    }
+  });
+}
+syncTheme();
+</script>
+</body>
+</html>
